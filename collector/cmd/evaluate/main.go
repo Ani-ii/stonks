@@ -87,7 +87,7 @@ func main() {
 				break
 			}
 			pub := time.UnixMilli(r.PublishedMs).In(ist)
-			from, till := pub.AddDate(0, 0, -45).Format(day), pub.AddDate(0, 0, 10).Format(day)
+			from, till := pub.AddDate(0, 0, -60).Format(day), pub.AddDate(0, 0, 10).Format(day)
 			stock, src, err := findBars(ctx, ev, r, from, till)
 			if err != nil {
 				log.Fatalf("prices: %v", err)

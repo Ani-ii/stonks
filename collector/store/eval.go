@@ -17,9 +17,9 @@ func NewEval(db *sql.DB) *Eval { return &Eval{db: db} }
 
 const evalSchema = `
 CREATE TABLE IF NOT EXISTS prices (
-  src    TEXT NOT NULL,            -- NSE | BSE | IDX (index)
-  code   TEXT NOT NULL,            -- NSE symbol | BSE scrip code | index name
-  date   TEXT NOT NULL,            -- YYYY-MM-DD
+  src    TEXT NOT NULL,
+  code   TEXT NOT NULL,
+  date   TEXT NOT NULL,
   isin   TEXT NOT NULL DEFAULT '',
   open   REAL NOT NULL,
   high   REAL NOT NULL,
@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_prices_isin ON prices (isin, date);
 CREATE TABLE IF NOT EXISTS price_days (
   src        TEXT NOT NULL,
   date       TEXT NOT NULL,
-  status     TEXT NOT NULL,        -- OK | NOT_FOUND
+  status     TEXT NOT NULL,
   rows       INTEGER NOT NULL DEFAULT 0,
   fetched_ms INTEGER NOT NULL,
   PRIMARY KEY (src, date)
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS price_days (
 CREATE TABLE IF NOT EXISTS outcomes (
   signal_id             INTEGER PRIMARY KEY REFERENCES signals(id),
   evaluated_ms          INTEGER NOT NULL,
-  status                TEXT NOT NULL,   -- OK | UNSUPPORTED_BUCKET | NO_PRICES
+  status                TEXT NOT NULL,
   bucket                TEXT NOT NULL DEFAULT '',
   entry_date            TEXT NOT NULL DEFAULT '',
   price_src             TEXT NOT NULL DEFAULT '',
@@ -54,22 +54,67 @@ CREATE TABLE IF NOT EXISTS outcomes (
   label                 TEXT NOT NULL DEFAULT '',
   hit                   INTEGER NOT NULL DEFAULT 0,
   exit_reason           TEXT NOT NULL DEFAULT '',
-  trade_pct             REAL NOT NULL DEFAULT 0
+  trade_pct             REAL NOT NULL DEFAULT 0,
+  pre_return_1d         REAL,
+  pre_return_5d         REAL,
+  pre_return_20d        REAL,
+  pre_distance_20d_high REAL,
+  pre_distance_20d_low  REAL,
+  pre_volatility_20d    REAL
 );`
 
 func (e *Eval) EnsureSchema(ctx context.Context) error {
-	_, err := e.db.ExecContext(ctx, evalSchema)
-	return err
+	if _, err := e.db.ExecContext(ctx, evalSchema); err != nil {
+		return err
+	}
+
+	// Migrate databases created before the pre-move columns existed.
+	columns := []string{
+		"pre_return_1d",
+		"pre_return_5d",
+		"pre_return_20d",
+		"pre_distance_20d_high",
+		"pre_distance_20d_low",
+		"pre_volatility_20d",
+	}
+	for _, column := range columns {
+		rows, err := e.db.QueryContext(ctx, `PRAGMA table_info(outcomes)`)
+		if err != nil {
+			return err
+		}
+		found := false
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, typ string
+			var defaultValue sql.NullString
+			if err := rows.Scan(&cid, &name, &typ, &notnull, &defaultValue, &pk); err != nil {
+				rows.Close()
+				return err
+			}
+			if name == column {
+				found = true
+			}
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		if !found {
+			if _, err := e.db.ExecContext(ctx, `ALTER TABLE outcomes ADD COLUMN `+column+` REAL`); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
-// HasDay reports whether a price file for this source and date was already handled.
 func (e *Eval) HasDay(ctx context.Context, src, date string) (bool, error) {
 	var n int
 	err := e.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM price_days WHERE src = ? AND date = ?`, src, date).Scan(&n)
 	return n > 0, err
 }
 
-// SaveDay stores one day's bars and records the day as handled (status OK or NOT_FOUND).
 func (e *Eval) SaveDay(ctx context.Context, src, date, status string, bars []prices.DayBar, now time.Time) error {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -111,17 +156,14 @@ func (e *Eval) bars(ctx context.Context, where string, args []any, from, to stri
 	return out, rows.Err()
 }
 
-// Bars returns daily bars for one code on one source between two dates (inclusive).
 func (e *Eval) Bars(ctx context.Context, src, code, from, to string) ([]evaluator.Bar, error) {
 	return e.bars(ctx, `src = ? AND code = ?`, []any{src, code}, from, to)
 }
 
-// BarsByISIN returns daily bars for an ISIN on one source.
 func (e *Eval) BarsByISIN(ctx context.Context, src, isin, from, to string) ([]evaluator.Bar, error) {
 	return e.bars(ctx, `src = ? AND isin = ? AND isin <> ''`, []any{src, isin}, from, to)
 }
 
-// ScoreRow is a signal with the filing details needed to find its prices.
 type ScoreRow struct {
 	SignalID    int64
 	Model       string
@@ -136,8 +178,6 @@ type ScoreRow struct {
 	PublishedMs int64
 }
 
-// ToScore lists signals that have no outcome yet, or only a NO_PRICES one (so they are
-// retried after more price files arrive). redo lists every signal. model "" means all.
 func (e *Eval) ToScore(ctx context.Context, model string, redo bool) ([]ScoreRow, error) {
 	flag := 0
 	if redo {
@@ -165,38 +205,62 @@ func (e *Eval) ToScore(ctx context.Context, model string, redo bool) ([]ScoreRow
 	return out, rows.Err()
 }
 
-// SaveOutcome stores (or replaces) the outcome of one signal.
 func (e *Eval) SaveOutcome(ctx context.Context, signalID int64, priceSrc string, r evaluator.Result, now time.Time) error {
 	hit := 0
 	if r.Hit {
 		hit = 1
 	}
-	_, err := e.db.ExecContext(ctx, `INSERT OR REPLACE INTO outcomes (signal_id, evaluated_ms, status, bucket, entry_date, price_src,
- gap_pct, open_close_pct, total_pct, excess_gap_pct, excess_open_close_pct, excess_total_pct, rel_volume, label, hit, exit_reason, trade_pct)
- VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+
+	f := r.PreMove
+	var r1, r5, r20, high, low, volatility any
+	if f.HasReturn1D {
+		r1 = f.Return1D
+	}
+	if f.HasReturn5D {
+		r5 = f.Return5D
+	}
+	if f.HasReturn20D {
+		r20 = f.Return20D
+	}
+	if f.HasDistance20DHigh {
+		high = f.Distance20DHigh
+	}
+	if f.HasDistance20DLow {
+		low = f.Distance20DLow
+	}
+	if f.HasVolatility20D {
+		volatility = f.Volatility20D
+	}
+
+	_, err := e.db.ExecContext(ctx, `INSERT OR REPLACE INTO outcomes (
+ signal_id, evaluated_ms, status, bucket, entry_date, price_src,
+ gap_pct, open_close_pct, total_pct, excess_gap_pct, excess_open_close_pct,
+ excess_total_pct, rel_volume, label, hit, exit_reason, trade_pct,
+ pre_return_1d, pre_return_5d, pre_return_20d,
+ pre_distance_20d_high, pre_distance_20d_low, pre_volatility_20d
+ ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		signalID, now.UnixMilli(), r.Status, r.Bucket, r.EntryDate, priceSrc,
 		r.GapPct, r.OpenToClosePct, r.TotalPct, r.ExcessGapPct, r.ExcessOpenToClosePct, r.ExcessTotalPct, r.RelVolume,
-		r.Label, hit, r.ExitReason, r.TradePct)
+		r.Label, hit, r.ExitReason, r.TradePct,
+		r1, r5, r20, high, low, volatility)
 	return err
 }
 
-// ScoreLine is one group of the scorecard: signals of one direction in one timing bucket.
 type ScoreLine struct {
-	Direction   string // UP | DOWN | NEUTRAL
+	Direction   string
 	Bucket      string
 	N, Hits     int
-	Trades      int // signals that produced a simulated trade (not NEUTRAL)
-	Wins        int // trades with a positive result after costs
+	Trades      int
+	Wins        int
 	AvgTradePct float64
 }
 
 type Scorecard struct {
 	Lines  []ScoreLine
-	Labels map[string]int // actual direction of all scored signals (UP | DOWN | NEUTRAL)
-	Status map[string]int // outcome status counts (OK, NO_PRICES, UNSUPPORTED_BUCKET)
+	Labels map[string]int
+	Status map[string]int
 }
 
-// Scorecard summarises stored outcomes. model "" means all models (do not mix models in a real scorecard).
 func (e *Eval) Scorecard(ctx context.Context, model string) (Scorecard, error) {
 	sc := Scorecard{Labels: map[string]int{}, Status: map[string]int{}}
 	rows, err := e.db.QueryContext(ctx, `SELECT UPPER(s.direction), o.bucket, COUNT(*), SUM(o.hit),

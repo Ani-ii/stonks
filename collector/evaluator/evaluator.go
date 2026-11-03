@@ -9,6 +9,7 @@
 package evaluator
 
 import (
+	"math"
 	"sort"
 	"time"
 )
@@ -16,16 +17,16 @@ import (
 var ist = time.FixedZone("IST", 5*3600+30*60)
 
 const (
-	openMin  = 9*60 + 15  // 09:15 IST
-	closeMin = 15*60 + 30 // 15:30 IST
+	openMin  = 9*60 + 15
+	closeMin = 15*60 + 30
 )
 
 const (
 	StatusOK          = "OK"
 	StatusUnsupported = "UNSUPPORTED_BUCKET"
-	StatusNoPrices    = "NO_PRICES"      // price data missing or not loaded yet; retried later
-	StatusNotTraded   = "STOCK_NOT_TRADED" // market was open on the entry day but the stock had no trades
-	StatusIlliquid    = "ILLIQUID"         // entry day too thin to trust; metrics are filled but not scored
+	StatusNoPrices    = "NO_PRICES"
+	StatusNotTraded   = "STOCK_NOT_TRADED"
+	StatusIlliquid    = "ILLIQUID"
 )
 
 const (
@@ -48,14 +49,32 @@ type Signal struct {
 	PublishedAt time.Time
 }
 
-type Config struct {
-	TargetPct   float64 // take profit, % from entry open (e.g. 2.5)
-	StopPct     float64 // stop loss, % from entry open (e.g. 1.5)
-	CostPct     float64 // round-trip cost in % (brokerage, taxes, slippage)
-	NeutralBand float64 // |excess move| below this counts as NEUTRAL (e.g. 1.0)
-	VolDays     int     // days used for average volume (e.g. 20)
+// PreMove contains features calculated strictly before the entry day.
+// Has* fields distinguish unavailable history from a genuine zero value.
+type PreMove struct {
+	Return1D        float64
+	Return5D        float64
+	Return20D       float64
+	Distance20DHigh float64
+	Distance20DLow  float64
+	Volatility20D   float64
 
-	MinRelVolume float64 // entry-day volume below this multiple of the average marks the signal ILLIQUID (e.g. 0.2)
+	HasReturn1D        bool
+	HasReturn5D        bool
+	HasReturn20D       bool
+	HasDistance20DHigh bool
+	HasDistance20DLow  bool
+	HasVolatility20D   bool
+}
+
+type Config struct {
+	TargetPct   float64
+	StopPct     float64
+	CostPct     float64
+	NeutralBand float64
+	VolDays     int
+
+	MinRelVolume float64
 }
 
 func DefaultConfig() Config {
@@ -67,38 +86,38 @@ type Result struct {
 	Bucket    string
 	EntryDate string
 
-	// Stock moves in %, entry day versus previous close.
-	GapPct         float64 // previous close -> entry open (not capturable)
-	OpenToClosePct float64 // entry open -> entry close (capturable)
-	TotalPct       float64 // previous close -> entry close
+	GapPct         float64
+	OpenToClosePct float64
+	TotalPct       float64
 
-	// Same moves minus the index move.
 	ExcessGapPct         float64
 	ExcessOpenToClosePct float64
 	ExcessTotalPct       float64
 
-	RelVolume float64 // entry-day volume / average of prior VolDays days
+	RelVolume float64
 
-	Label string // actual direction from ExcessTotalPct and NeutralBand
-	Hit   bool   // signal direction == Label
+	// PreMove is computed from stock bars strictly before the entry day.
+	PreMove PreMove
 
-	// Trade simulation: enter at entry open, exit by target/stop/close.
-	ExitReason string  // target, stop, ambiguous, close, no_trade
-	TradePct   float64 // result after costs; 0 for no_trade
+	Label string
+	Hit   bool
+
+	ExitReason string
+	TradePct   float64
 }
 
 // Evaluate scores one signal. stock and index are daily bars in any order.
 func Evaluate(sig Signal, stock, index []Bar, cfg Config) Result {
 	stock, index = sorted(stock), sorted(index)
-	if len(stock) == 0 || len(index) == 0 { // nothing to measure against: do not guess a bucket
+	if len(stock) == 0 || len(index) == 0 {
 		return Result{Status: StatusNoPrices}
 	}
 	d := sig.PublishedAt.In(ist).Format("2006-01-02")
 	m := minutesIST(sig.PublishedAt)
-	di := indexOfDate(index, d) // trading day = the index has a bar for it
+	di := indexOfDate(index, d)
 
 	r := Result{Status: StatusOK}
-	var ei int // position in index of the entry day
+	var ei int
 	switch {
 	case di >= 0 && m < openMin:
 		r.Bucket, ei = BucketPreOpen, di
@@ -111,22 +130,21 @@ func Evaluate(sig Signal, stock, index []Bar, cfg Config) Result {
 		r.Bucket = BucketNonTrading
 		ei = firstAfter(index, d)
 	}
-	if ei < 0 || ei >= len(index) { // entry day not published yet
+	if ei < 0 || ei >= len(index) {
 		r.Status = StatusNoPrices
 		return r
 	}
 	entryDate := index[ei].Date
 	si := indexOfDate(stock, entryDate)
-	if si < 0 { // the market traded that day, this stock did not
+	if si < 0 {
 		r.Status = StatusNotTraded
 		return r
 	}
-	if si == 0 { // no earlier close to measure the gap from
+	if si == 0 {
 		r.Status = StatusNoPrices
 		return r
 	}
 
-	// Previous close is the stock's last traded close, which can be several days back for thin stocks.
 	s, p := stock[si], stock[si-1]
 	ip := indexOfDate(index, p.Date)
 	if ip < 0 || p.Close <= 0 || s.Open <= 0 {
@@ -136,6 +154,7 @@ func Evaluate(sig Signal, stock, index []Bar, cfg Config) Result {
 	x, y := index[ei], index[ip]
 
 	r.EntryDate = s.Date
+	r.PreMove = calculatePreMove(stock, si-1)
 	r.GapPct = pct(s.Open, p.Close)
 	r.OpenToClosePct = pct(s.Close, s.Open)
 	r.TotalPct = pct(s.Close, p.Close)
@@ -152,13 +171,87 @@ func Evaluate(sig Signal, stock, index []Bar, cfg Config) Result {
 	return r
 }
 
+// calculatePreMove uses bars[0:end] only. end is the final completed bar
+// before entry; the entry-day bar is never included.
+func calculatePreMove(bars []Bar, end int) PreMove {
+	var f PreMove
+	if end < 0 || end >= len(bars) {
+		return f
+	}
+
+	if end >= 1 && bars[end-1].Close > 0 && bars[end].Close > 0 {
+		f.Return1D = pct(bars[end].Close, bars[end-1].Close)
+		f.HasReturn1D = true
+	}
+	if end >= 5 && bars[end-5].Close > 0 && bars[end].Close > 0 {
+		f.Return5D = pct(bars[end].Close, bars[end-5].Close)
+		f.HasReturn5D = true
+	}
+	if end >= 20 && bars[end-20].Close > 0 && bars[end].Close > 0 {
+		f.Return20D = pct(bars[end].Close, bars[end-20].Close)
+		f.HasReturn20D = true
+	}
+
+	// The trailing 20 trading sessions ending at the previous close.
+	if end >= 19 {
+		start := end - 19
+		high, low := bars[start].High, bars[start].Low
+		for i := start + 1; i <= end; i++ {
+			if bars[i].High > high {
+				high = bars[i].High
+			}
+			if bars[i].Low < low {
+				low = bars[i].Low
+			}
+		}
+		if high > 0 && bars[end].Close > 0 {
+			f.Distance20DHigh = pct(bars[end].Close, high)
+			f.HasDistance20DHigh = true
+		}
+		if low > 0 && bars[end].Close > 0 {
+			f.Distance20DLow = pct(bars[end].Close, low)
+			f.HasDistance20DLow = true
+		}
+	}
+
+	// Population standard deviation of 20 close-to-close daily returns.
+	if end >= 20 {
+		returns := make([]float64, 0, 20)
+		valid := true
+		for i := end - 19; i <= end; i++ {
+			if bars[i-1].Close <= 0 || bars[i].Close <= 0 {
+				valid = false
+				break
+			}
+			returns = append(returns, pct(bars[i].Close, bars[i-1].Close))
+		}
+		if valid {
+			var mean float64
+			for _, v := range returns {
+				mean += v
+			}
+			mean /= float64(len(returns))
+
+			var variance float64
+			for _, v := range returns {
+				d := v - mean
+				variance += d * d
+			}
+			variance /= float64(len(returns))
+			f.Volatility20D = math.Sqrt(variance)
+			f.HasVolatility20D = true
+		}
+	}
+	return f
+}
+
 // trade simulates entry at the open. If the day's range touches both target
 // and stop, daily bars cannot tell which came first: count it as a stop.
 func trade(dir string, b Bar, cfg Config) (string, float64) {
 	if dir != "UP" && dir != "DOWN" {
 		return "no_trade", 0
 	}
-	var fav, adv, closeMove float64 // % in the trade's direction
+	var fav, adv, closeMove float64
 	if dir == "UP" {
 		fav, adv, closeMove = pct(b.High, b.Open), pct(b.Low, b.Open), pct(b.Close, b.Open)
 	} else {
