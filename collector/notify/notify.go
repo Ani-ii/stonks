@@ -48,11 +48,23 @@ func (t *Telegram) redact(s string) string { return strings.ReplaceAll(s, t.Toke
 
 // Send posts a plain-text message and returns its message id. The bot token is part of the URL, so any
 // error text is scrubbed of it before it can reach a log.
-func (t *Telegram) Send(ctx context.Context, text string) (int64, error) {
+func (t *Telegram) Send(ctx context.Context, text string) (int64, error) { return t.post(ctx, text, 0) }
+
+// Reply posts a message as a reply to an earlier one (the verdict under its alert, D-089). replyTo 0 sends
+// a plain message; if the original was deleted, Telegram still delivers it (allow_sending_without_reply).
+func (t *Telegram) Reply(ctx context.Context, text string, replyTo int64) (int64, error) {
+	return t.post(ctx, text, replyTo)
+}
+
+func (t *Telegram) post(ctx context.Context, text string, replyTo int64) (int64, error) {
 	if r := []rune(text); len(r) > 4000 {
 		text = string(r[:4000]) + "..."
 	}
-	body, _ := json.Marshal(map[string]any{"chat_id": t.ChatID, "text": text, "disable_web_page_preview": true})
+	msg := map[string]any{"chat_id": t.ChatID, "text": text, "disable_web_page_preview": true}
+	if replyTo > 0 {
+		msg["reply_parameters"] = map[string]any{"message_id": replyTo, "allow_sending_without_reply": true}
+	}
+	body, _ := json.Marshal(msg)
 	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/bot%s/sendMessage", strings.TrimRight(t.BaseURL, "/"), t.Token), bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New(t.redact(err.Error()))
@@ -89,5 +101,10 @@ type Printer struct{ W io.Writer }
 
 func (p Printer) Send(_ context.Context, text string) (int64, error) {
 	_, err := fmt.Fprintf(p.W, "---- would send ----\n%s\n--------------------\n", text)
+	return 0, err
+}
+
+func (p Printer) Reply(_ context.Context, text string, replyTo int64) (int64, error) {
+	_, err := fmt.Fprintf(p.W, "---- would send (reply to message %d) ----\n%s\n--------------------\n", replyTo, text)
 	return 0, err
 }

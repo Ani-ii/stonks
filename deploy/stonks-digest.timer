@@ -1,0 +1,9 @@
+[Unit]
+Description=Send the stonks daily digest after the evening scoring run (D-089)
+
+[Timer]
+OnCalendar=*-*-* 23:55:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

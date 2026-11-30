@@ -119,13 +119,17 @@ func TestTriageSignalsPendingDuplicatesAndCap(t *testing.T) {
 	if n, _ := s.CountSignalsSince(ctx, now.Add(time.Hour).UnixMilli(), model); n != 0 {
 		t.Errorf("count in the future: %d", n)
 	}
-	if err := s.MarkNotified(ctx, id, now); err != nil {
+	if err := s.MarkNotified(ctx, id, 777, now); err != nil {
 		t.Fatal(err)
 	}
-	var notified int64
+	var notified, msgID, sent int64
 	s.db.QueryRowContext(ctx, `SELECT notified_ms FROM signals WHERE id = ?`, id).Scan(&notified)
 	if notified != now.UnixMilli() {
 		t.Errorf("notified_ms = %d", notified)
+	}
+	s.db.QueryRowContext(ctx, `SELECT message_id, sent_ms FROM alerts WHERE signal_id = ?`, id).Scan(&msgID, &sent)
+	if msgID != 777 || sent != now.UnixMilli() {
+		t.Errorf("alerts row: message_id %d sent_ms %d", msgID, sent)
 	}
 }
 

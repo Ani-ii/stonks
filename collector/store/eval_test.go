@@ -159,3 +159,56 @@ func TestScoreListAndScoredRows(t *testing.T) {
 		t.Fatalf("model filter off: %d rows", len(all))
 	}
 }
+
+func TestVerdictsAndDigestQueries(t *testing.T) {
+	ctx := context.Background()
+	db, ev := openEvalDB(t)
+	pub := time.Date(2026, 11, 27, 19, 0, 0, 0, time.FixedZone("IST", 5*3600+1800)).UnixMilli()
+	s1 := addSignal(t, db, 1, "NSE", "ACME", "", "Acme Ltd", "up", "m1", pub)
+	s2 := addSignal(t, db, 2, "BSE", "", "500001", "Beta Ltd", "down", "m1", pub+1000)
+	s3 := addSignal(t, db, 3, "NSE", "GAMMA", "", "Gamma Ltd", "up", "m1", pub+2000) // alerted, waiting for prices
+	addSignal(t, db, 4, "NSE", "DELTA", "", "Delta Ltd", "neutral", "m1", pub+3000) // never alerted
+	for i, id := range []int64{s1, s2, s3} {
+		if _, err := db.Exec(`UPDATE signals SET notified_ms = ? WHERE id = ?`, pub+10, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO alerts (signal_id, message_id, sent_ms) VALUES (?,?,?)`, id, 100+i, pub+int64(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	ok := evaluator.Result{Status: "OK", Bucket: "after_close", EntryDate: "2026-11-30", Label: "UP", Hit: true, ExitReason: "target", TradePct: 2.2, ExcessTotalPct: 4.1}
+	if err := ev.SaveOutcome(ctx, s1, "NSE", ok, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.SaveOutcome(ctx, s2, "BSE", evaluator.Result{Status: "ILLIQUID", EntryDate: "2026-11-30", Label: "NEUTRAL"}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.SaveOutcome(ctx, s3, "NSE", evaluator.Result{Status: "NO_PRICES"}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := ev.PendingVerdicts(ctx, "m1")
+	if err != nil || len(v) != 2 || v[0].SignalID != s1 || v[0].MessageID != 100 || !v[0].Hit || v[0].Direction != "UP" ||
+		v[0].Company != "Acme Ltd" || v[0].ExcessTotalPct != 4.1 || v[1].SignalID != s2 || v[1].Status != "ILLIQUID" {
+		t.Fatalf("pending verdicts (NO_PRICES must wait): %+v %v", v, err)
+	}
+	if other, _ := ev.PendingVerdicts(ctx, "m2"); len(other) != 0 {
+		t.Fatalf("model filter: %+v", other)
+	}
+	if err := ev.MarkVerdict(ctx, s1, 555, now); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ = ev.PendingVerdicts(ctx, "m1"); len(v) != 1 || v[0].SignalID != s2 {
+		t.Fatalf("after marking s1: %+v", v)
+	}
+
+	ds, err := ev.DigestSignals(ctx, "m1", pub+1500)
+	if err != nil || len(ds) != 2 || ds[0].Company != "Gamma Ltd" || !ds[0].Alerted || ds[1].Company != "Delta Ltd" || ds[1].Alerted || ds[1].Direction != "NEUTRAL" {
+		t.Fatalf("digest signals: %+v %v", ds, err)
+	}
+	n, hits, err := ev.ScoredSince(ctx, "m1", now.Add(-time.Minute).UnixMilli())
+	if err != nil || n != 1 || hits != 1 {
+		t.Fatalf("scored since: n=%d hits=%d err=%v", n, hits, err)
+	}
+}

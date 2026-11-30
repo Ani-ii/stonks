@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS outcomes (
   pre_distance_20d_high REAL,
   pre_distance_20d_low  REAL,
   pre_volatility_20d    REAL
+);
+CREATE TABLE IF NOT EXISTS alerts (
+  signal_id          INTEGER PRIMARY KEY REFERENCES signals(id),
+  message_id         INTEGER NOT NULL DEFAULT 0,
+  sent_ms            INTEGER NOT NULL,
+  verdict_ms         INTEGER,
+  verdict_message_id INTEGER
 );`
 
 func (e *Eval) EnsureSchema(ctx context.Context) error {
@@ -292,4 +299,97 @@ func (e *Eval) ScoredRows(ctx context.Context, model string) ([]evaluator.Scored
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// VerdictRow is an alert whose signal now has a final outcome and whose verdict was not sent yet (D-089).
+type VerdictRow struct {
+	SignalID       int64
+	MessageID      int64 // alert's message id (0 = it was only printed)
+	Company        string
+	Source         string
+	Direction      string // UP, DOWN, NEUTRAL
+	Confidence     float64
+	Status         string
+	Bucket         string
+	EntryDate      string
+	Label          string
+	Hit            bool
+	GapPct         float64
+	OpenToClosePct float64
+	ExcessTotalPct float64
+	ExitReason     string
+	TradePct       float64
+}
+
+// PendingVerdicts lists alerts whose outcome is final (anything but NO_PRICES, which is retried) and
+// whose verdict has not been sent, oldest alert first.
+func (e *Eval) PendingVerdicts(ctx context.Context, model string) ([]VerdictRow, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, al.message_id, COALESCE(a.company,''), a.source, UPPER(s.direction), s.confidence,
+ o.status, o.bucket, o.entry_date, o.label, o.hit, o.gap_pct, o.open_close_pct, o.excess_total_pct, o.exit_reason, o.trade_pct
+ FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN announcements a ON a.id = s.announcement_id
+ JOIN outcomes o ON o.signal_id = s.id
+ WHERE al.verdict_ms IS NULL AND o.status <> 'NO_PRICES' AND (? = '' OR s.model = ?)
+ ORDER BY al.sent_ms, al.signal_id`, model, model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []VerdictRow
+	for rows.Next() {
+		var v VerdictRow
+		var hit int
+		if err := rows.Scan(&v.SignalID, &v.MessageID, &v.Company, &v.Source, &v.Direction, &v.Confidence, &v.Status, &v.Bucket,
+			&v.EntryDate, &v.Label, &hit, &v.GapPct, &v.OpenToClosePct, &v.ExcessTotalPct, &v.ExitReason, &v.TradePct); err != nil {
+			return nil, err
+		}
+		v.Hit = hit == 1
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// MarkVerdict records that the verdict for an alert was sent.
+func (e *Eval) MarkVerdict(ctx context.Context, signalID, messageID int64, now time.Time) error {
+	_, err := e.db.ExecContext(ctx, `UPDATE alerts SET verdict_ms = ?, verdict_message_id = ? WHERE signal_id = ?`,
+		now.UnixMilli(), messageID, signalID)
+	return err
+}
+
+// DigestSignal is one signal created inside the digest window.
+type DigestSignal struct {
+	Company     string
+	Source      string
+	Direction   string
+	Confidence  float64
+	Materiality string
+	Alerted     bool
+}
+
+// DigestSignals lists the model's signals created at or after fromMs, oldest first.
+func (e *Eval) DigestSignals(ctx context.Context, model string, fromMs int64) ([]DigestSignal, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT COALESCE(a.company,''), a.source, UPPER(s.direction), s.confidence, s.materiality,
+ s.notified_ms IS NOT NULL
+ FROM signals s JOIN announcements a ON a.id = s.announcement_id
+ WHERE s.created_ms >= ? AND (? = '' OR s.model = ?) ORDER BY s.created_ms, s.id`, fromMs, model, model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DigestSignal
+	for rows.Next() {
+		var d DigestSignal
+		if err := rows.Scan(&d.Company, &d.Source, &d.Direction, &d.Confidence, &d.Materiality, &d.Alerted); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// ScoredSince counts the model's OK outcomes evaluated at or after fromMs and how many of them were hits.
+func (e *Eval) ScoredSince(ctx context.Context, model string, fromMs int64) (n, hits int, err error) {
+	var h sql.NullInt64
+	err = e.db.QueryRowContext(ctx, `SELECT COUNT(*), SUM(o.hit) FROM outcomes o JOIN signals s ON s.id = o.signal_id
+ WHERE o.status = 'OK' AND o.evaluated_ms >= ? AND (? = '' OR s.model = ?)`, fromMs, model, model).Scan(&n, &h)
+	return n, int(h.Int64), err
 }

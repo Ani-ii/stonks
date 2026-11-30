@@ -156,8 +156,20 @@ func (s *SQLite) CountSignalsSince(ctx context.Context, sinceMs int64, model str
 	return n, err
 }
 
-// MarkNotified records that the Telegram message for a signal was sent.
-func (s *SQLite) MarkNotified(ctx context.Context, signalID int64, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE signals SET notified_ms = ? WHERE id = ?`, now.UnixMilli(), signalID)
-	return err
+// MarkNotified records that the alert for a signal was sent, and the message id it got (0 when printed),
+// so the verdict can later be sent as a reply to it (D-089).
+func (s *SQLite) MarkNotified(ctx context.Context, signalID, messageID int64, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE signals SET notified_ms = ? WHERE id = ?`, now.UnixMilli(), signalID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO alerts (signal_id, message_id, sent_ms) VALUES (?,?,?)`,
+		signalID, messageID, now.UnixMilli()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

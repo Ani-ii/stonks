@@ -4,12 +4,18 @@
 //
 // It downloads missing price files (NSE bhavcopy, NSE index, BSE bhavcopy), scores every
 // signal that has no outcome yet, prints one line per signal and a scorecard.
-// It only reads signals/announcements and writes prices and outcomes: safe next to the collector.
+// It only reads signals/announcements and writes prices, outcomes and alert verdict times: safe next to
+// the collector.
+//
+// With -notify print|telegram it also sends each alerted signal's verdict as a reply to its alert once the
+// outcome is final, and with -digest a daily summary (D-089). Telegram needs TELEGRAM_BOT_TOKEN and
+// TELEGRAM_CHAT_ID (source ~/.stonks.env).
 package main
 
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -22,8 +28,10 @@ import (
 	_ "modernc.org/sqlite"
 
 	"stonks/evaluator"
+	"stonks/notify"
 	"stonks/prices"
 	"stonks/pricesync"
+	"stonks/report"
 	"stonks/store"
 )
 
@@ -47,7 +55,27 @@ func main() {
 	pause := flag.Duration("pause", 700*time.Millisecond, "pause between downloads")
 	nseBase := flag.String("nse-base", prices.NSEBase, "NSE archive base URL (for tests)")
 	bseBase := flag.String("bse-base", prices.BSEBase, "BSE base URL (for tests)")
+	notifyMode := flag.String("notify", "off", "verdict replies and digest: off, print or telegram")
+	digest := flag.Bool("digest", false, "send the daily digest (needs -model; printed when -notify is off)")
 	flag.Parse()
+
+	var out replier
+	switch *notifyMode {
+	case "off":
+	case "print":
+		out = notify.Printer{W: os.Stdout}
+	case "telegram":
+		tg := notify.NewTelegram(os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID"))
+		if err := tg.Check(); err != nil {
+			log.Fatalf("telegram: %v", err)
+		}
+		out = tg
+	default:
+		log.Fatalf("unknown -notify %q; use off, print or telegram", *notifyMode)
+	}
+	if *digest && *model == "" {
+		log.Fatal("-digest needs -model: never mix models in one summary")
+	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -114,7 +142,72 @@ func main() {
 	if err != nil {
 		log.Fatalf("scorecard: %v", err)
 	}
-	printScorecard(evaluator.BuildCard(scored))
+	card := evaluator.BuildCard(scored)
+	printScorecard(card)
+
+	if out != nil {
+		sendVerdicts(ctx, ev, out, *model)
+	}
+	if *digest {
+		now := time.Now()
+		from := now.Add(-24 * time.Hour).UnixMilli()
+		sigs, err := ev.DigestSignals(ctx, *model, from)
+		if err != nil {
+			log.Fatalf("digest: %v", err)
+		}
+		n, hits, err := ev.ScoredSince(ctx, *model, from)
+		if err != nil {
+			log.Fatalf("digest: %v", err)
+		}
+		text := report.FormatDigest(report.Digest{Day: now, Model: *model, Signals: sigs, ScoredN: n, ScoredHits: hits, Card: card})
+		dst := out
+		if dst == nil {
+			dst = notify.Printer{W: os.Stdout}
+		}
+		if _, err := dst.Send(ctx, text); err != nil {
+			log.Printf("ERROR sending digest: %v", err)
+		}
+	}
+}
+
+type replier interface {
+	Send(ctx context.Context, text string) (int64, error)
+	Reply(ctx context.Context, text string, replyTo int64) (int64, error)
+}
+
+// sendVerdicts replies under each alert whose outcome became final. A failure leaves the verdict pending
+// for the next run; a Telegram rate limit stops this run's verdicts.
+func sendVerdicts(ctx context.Context, ev *store.Eval, out replier, model string) {
+	pending, err := ev.PendingVerdicts(ctx, model)
+	if err != nil {
+		log.Printf("ERROR listing verdicts: %v", err)
+		return
+	}
+	sent := 0
+	for _, v := range pending {
+		if ctx.Err() != nil {
+			break
+		}
+		id, err := out.Reply(ctx, report.FormatVerdict(v), v.MessageID)
+		var rl *notify.RateLimitError
+		if errors.As(err, &rl) {
+			log.Printf("WARN telegram rate limit; %d verdicts left for the next run", len(pending)-sent)
+			break
+		}
+		if err != nil {
+			log.Printf("ERROR sending verdict for signal %d: %v", v.SignalID, err)
+			continue
+		}
+		if err := ev.MarkVerdict(ctx, v.SignalID, id, time.Now()); err != nil {
+			log.Printf("ERROR saving verdict for signal %d: %v", v.SignalID, err)
+			continue
+		}
+		sent++
+		time.Sleep(time.Second) // stay well under Telegram's per-chat limit
+	}
+	if len(pending) > 0 {
+		fmt.Printf("Verdicts sent: %d of %d\n", sent, len(pending))
+	}
 }
 
 func printLine(r store.ScoreRow, res evaluator.Result) {

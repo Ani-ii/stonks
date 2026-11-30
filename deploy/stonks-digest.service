@@ -1,0 +1,11 @@
+[Unit]
+Description=stonks daily digest (~/spike, D-089)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/spike
+Environment=TZ=Asia/Kolkata
+# Change -notify print to -notify telegram once Telegram is set up.
+ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/evaluate" -db "$HOME/spike/collector.db" -model gemini:gemini-3.5-flash-lite -fetch=false -notify print -digest'
+StandardOutput=append:%h/spike/evaluate.log
+StandardError=append:%h/spike/evaluate.log

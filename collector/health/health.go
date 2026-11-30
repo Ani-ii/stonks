@@ -80,7 +80,7 @@ type Report struct {
 	PendingAnalyze int                  // ANALYZE rows without a signal (all time)
 	Signals24h     map[string]int       // direction -> count, created in the last 24 h
 	LastSignal     time.Time
-	Alerts24h      int               // signals with notified_ms in the last 24 h (Telegram only)
+	Alerts24h      int               // signals with notified_ms in the last 24 h (Telegram or printed)
 	HasEval        bool              // outcomes/prices tables exist
 	Outcomes       map[string]int    // status -> count (all time)
 	Unscored       int               // signals with no outcome

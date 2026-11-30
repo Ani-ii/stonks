@@ -108,3 +108,34 @@ func TestPrinter(t *testing.T) {
 		t.Fatalf("printer: %q %v", b.String(), err)
 	}
 }
+
+func TestReplyCarriesReplyParameters(t *testing.T) {
+	var got []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m map[string]any
+		b, _ := io.ReadAll(r.Body)
+		json.Unmarshal(b, &m)
+		got = append(got, m)
+		w.Write([]byte(`{"ok":true,"result":{"message_id":78}}`))
+	}))
+	defer srv.Close()
+	tg := NewTelegram("123:SECRET", "555")
+	tg.BaseURL = srv.URL
+	if id, err := tg.Reply(context.Background(), "verdict", 77); err != nil || id != 78 {
+		t.Fatalf("reply: id=%d err=%v", id, err)
+	}
+	rp, ok := got[0]["reply_parameters"].(map[string]any)
+	if !ok || rp["message_id"] != float64(77) || rp["allow_sending_without_reply"] != true || got[0]["text"] != "verdict" {
+		t.Fatalf("reply body: %v", got[0])
+	}
+	if _, err := tg.Send(context.Background(), "plain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := got[1]["reply_parameters"]; has {
+		t.Fatalf("plain send must not carry reply_parameters: %v", got[1])
+	}
+	var buf bytes.Buffer
+	if _, err := (Printer{W: &buf}).Reply(context.Background(), "v", 77); err != nil || !strings.Contains(buf.String(), "reply to message 77") {
+		t.Fatalf("printer reply: %q %v", buf.String(), err)
+	}
+}

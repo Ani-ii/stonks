@@ -54,3 +54,13 @@ CREATE TABLE IF NOT EXISTS signals (
 );
 CREATE INDEX IF NOT EXISTS idx_signals_created ON signals (created_ms);
 CREATE INDEX IF NOT EXISTS idx_signals_hash    ON signals (text_hash);
+
+-- F5/D-008/D-089: one row per alert sent, so the verdict can be sent later as a reply to the same message.
+-- message_id is the Telegram message id (0 when the alert was only printed).
+CREATE TABLE IF NOT EXISTS alerts (
+  signal_id          INTEGER PRIMARY KEY REFERENCES signals(id),
+  message_id         INTEGER NOT NULL DEFAULT 0,
+  sent_ms            INTEGER NOT NULL,
+  verdict_ms         INTEGER,
+  verdict_message_id INTEGER
+);

@@ -26,7 +26,7 @@ type Store interface {
 	RecentSignals(ctx context.Context, sinceMs int64) ([]store.SignalRef, error)
 	SaveSignal(ctx context.Context, rec store.SignalRecord) (int64, error)
 	CountSignalsSince(ctx context.Context, sinceMs int64, model string) (int, error)
-	MarkNotified(ctx context.Context, signalID int64, now time.Time) error
+	MarkNotified(ctx context.Context, signalID, messageID int64, now time.Time) error
 }
 
 type Notifier interface {
@@ -248,9 +248,9 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 		if r.PreMove != nil {
 			pre = r.PreMove(ctx, row.A)
 		}
-		if _, err := r.N.Send(ctx, r.FormatMessage(row, sig, pre)); err != nil {
+		if msgID, err := r.N.Send(ctx, r.FormatMessage(row, sig, pre)); err != nil {
 			r.Log.Printf("ERROR sending alert for #%d: %v", row.ID, err)
-		} else if err := r.S.MarkNotified(ctx, id, r.Now()); err != nil {
+		} else if err := r.S.MarkNotified(ctx, id, msgID, r.Now()); err != nil {
 			r.Log.Printf("ERROR marking alert as sent: %v", err)
 		}
 	}

@@ -99,7 +99,7 @@ func (f *fakeStore) CountSignalsSince(_ context.Context, since int64, model stri
 	}
 	return n, nil
 }
-func (f *fakeStore) MarkNotified(_ context.Context, id int64, _ time.Time) error {
+func (f *fakeStore) MarkNotified(_ context.Context, id, _ int64, _ time.Time) error {
 	f.notified[id] = true
 	return nil
 }
