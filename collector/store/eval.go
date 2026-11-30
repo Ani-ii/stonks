@@ -3,9 +3,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
 	"time"
 
 	"stonks/evaluator"
+	"stonks/match"
 	"stonks/prices"
 )
 
@@ -246,71 +250,46 @@ func (e *Eval) SaveOutcome(ctx context.Context, signalID int64, priceSrc string,
 	return err
 }
 
-type ScoreLine struct {
-	Direction   string
-	Bucket      string
-	N, Hits     int
-	Trades      int
-	Wins        int
-	AvgTradePct float64
-}
-
-type Scorecard struct {
-	Lines  []ScoreLine
-	Labels map[string]int
-	Status map[string]int
-}
-
-func (e *Eval) Scorecard(ctx context.Context, model string) (Scorecard, error) {
-	sc := Scorecard{Labels: map[string]int{}, Status: map[string]int{}}
-	rows, err := e.db.QueryContext(ctx, `SELECT UPPER(s.direction), o.bucket, COUNT(*), SUM(o.hit),
- SUM(CASE WHEN o.exit_reason <> 'no_trade' THEN 1 ELSE 0 END),
- SUM(CASE WHEN o.exit_reason <> 'no_trade' AND o.trade_pct > 0 THEN 1 ELSE 0 END),
- AVG(CASE WHEN o.exit_reason <> 'no_trade' THEN o.trade_pct END)
- FROM outcomes o JOIN signals s ON s.id = o.signal_id
- WHERE o.status = 'OK' AND (? = '' OR s.model = ?)
- GROUP BY UPPER(s.direction), o.bucket ORDER BY 1, 2`, model, model)
+// ScoredRows returns every outcome of the model with what the scorecard needs (D-082, D-083):
+// signal flags, results/non-results from the stored extraction, net profit figures for the
+// profit-up baseline, and a company key that is the same on both exchanges (match.NormalizeCompany).
+func (e *Eval) ScoredRows(ctx context.Context, model string) ([]evaluator.ScoredRow, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT s.id, COALESCE(a.company,''), a.disseminated_ms, o.entry_date, o.status,
+ o.bucket, UPPER(s.direction), o.label, o.hit, o.exit_reason, o.trade_pct, COALESCE(s.flags,''), COALESCE(s.extraction_json,'')
+ FROM outcomes o JOIN signals s ON s.id = o.signal_id JOIN announcements a ON a.id = s.announcement_id
+ WHERE (? = '' OR s.model = ?) ORDER BY a.disseminated_ms, s.id`, model, model)
 	if err != nil {
-		return sc, err
+		return nil, err
 	}
 	defer rows.Close()
+	var out []evaluator.ScoredRow
 	for rows.Next() {
-		var l ScoreLine
-		var avg sql.NullFloat64
-		if err := rows.Scan(&l.Direction, &l.Bucket, &l.N, &l.Hits, &l.Trades, &l.Wins, &avg); err != nil {
-			return sc, err
+		var r evaluator.ScoredRow
+		var company, flags, extraction string
+		var hit int
+		if err := rows.Scan(&r.SignalID, &company, &r.PublishedMs, &r.EntryDate, &r.Status, &r.Bucket, &r.Direction,
+			&r.Label, &hit, &r.ExitReason, &r.TradePct, &flags, &extraction); err != nil {
+			return nil, err
 		}
-		l.AvgTradePct = avg.Float64
-		sc.Lines = append(sc.Lines, l)
-	}
-	if err := rows.Err(); err != nil {
-		return sc, err
-	}
-	for _, q := range []struct {
-		sql string
-		dst map[string]int
-	}{
-		{`SELECT o.label, COUNT(*) FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE o.status = 'OK' AND (? = '' OR s.model = ?) GROUP BY o.label`, sc.Labels},
-		{`SELECT o.status, COUNT(*) FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE (? = '' OR s.model = ?) GROUP BY o.status`, sc.Status},
-	} {
-		r2, err := e.db.QueryContext(ctx, q.sql, model, model)
-		if err != nil {
-			return sc, err
+		r.Hit = hit == 1
+		r.CompanyKey = match.NormalizeCompany(company)
+		if flags != "" {
+			r.Flags = strings.Split(flags, ",")
 		}
-		for r2.Next() {
-			var k string
-			var n int
-			if err := r2.Scan(&k, &n); err != nil {
-				r2.Close()
-				return sc, err
+		if extraction != "" {
+			var x struct {
+				IsResults bool `json:"is_results"`
+				NetProfit struct {
+					Current *float64 `json:"current"`
+					YearAgo *float64 `json:"year_ago"`
+				} `json:"net_profit"`
 			}
-			q.dst[k] = n
+			if err := json.Unmarshal([]byte(extraction), &x); err != nil {
+				return nil, fmt.Errorf("signal %d: extraction_json: %w", r.SignalID, err)
+			}
+			r.IsResults, r.ProfitCurrent, r.ProfitYearAgo = x.IsResults, x.NetProfit.Current, x.NetProfit.YearAgo
 		}
-		if err := r2.Err(); err != nil {
-			r2.Close()
-			return sc, err
-		}
-		r2.Close()
+		out = append(out, r)
 	}
-	return sc, nil
+	return out, rows.Err()
 }

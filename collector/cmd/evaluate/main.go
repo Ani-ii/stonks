@@ -105,11 +105,11 @@ func main() {
 		}
 	}
 
-	sc, err := ev.Scorecard(ctx, *model)
+	scored, err := ev.ScoredRows(ctx, *model)
 	if err != nil {
 		log.Fatalf("scorecard: %v", err)
 	}
-	printScorecard(sc)
+	printScorecard(evaluator.BuildCard(scored))
 }
 
 // findBars looks for the stock's daily bars: first under the filing's own exchange code,
@@ -261,42 +261,65 @@ func printLine(r store.ScoreRow, res evaluator.Result) {
 		res.Label, mark, res.ExitReason, res.TradePct, tag)
 }
 
-func printScorecard(sc store.Scorecard) {
+func counts(m map[string]int) string {
+	if len(m) == 0 {
+		return "none"
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%s %d", k, m[k]))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func rate(hits, n int) string { return fmt.Sprintf("%3.0f%%", 100*float64(hits)/float64(n)) }
+
+// printScorecard shows how the headline population was formed (D-083), then every group with the
+// model and all baselines computed on the same rows (D-082).
+func printScorecard(c evaluator.Card) {
 	fmt.Println("\n=== Scorecard (after-close and pre-open filings, scored on daily bars) ===")
-	if len(sc.Status) > 0 {
-		keys := make([]string, 0, len(sc.Status))
-		for k := range sc.Status {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		parts := make([]string, 0, len(keys))
-		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s %d", k, sc.Status[k]))
-		}
-		fmt.Println("Outcome status: " + strings.Join(parts, ", ") + "  (only OK is scored)")
-	}
-	n, hits := 0, 0
-	for _, l := range sc.Lines {
-		n += l.N
-		hits += l.Hits
-		avg := "n/a"
-		win := "n/a"
-		if l.Trades > 0 {
-			avg = fmt.Sprintf("%+.2f%%", l.AvgTradePct)
-			win = fmt.Sprintf("%.0f%%", 100*float64(l.Wins)/float64(l.Trades))
-		}
-		fmt.Printf("  signal %-7s %-12s n=%-3d direction hit %3.0f%% | trades %d win rate %s avg after costs %s\n",
-			l.Direction, l.Bucket, l.N, 100*float64(l.Hits)/float64(l.N), l.Trades, win, avg)
-	}
-	if n == 0 {
+	if c.Total == 0 {
 		fmt.Println("  nothing scored yet")
 		return
 	}
-	fmt.Printf("All: n=%d, signal matched actual direction %.0f%%\n", n, 100*float64(hits)/float64(n))
-	fmt.Printf("Actual directions: UP %d, DOWN %d, NEUTRAL %d\n", sc.Labels["UP"], sc.Labels["DOWN"], sc.Labels["NEUTRAL"])
-	fmt.Printf("Baselines: always UP %.0f%%, always DOWN %.0f%%, always NEUTRAL %.0f%%\n",
-		100*float64(sc.Labels["UP"])/float64(n), 100*float64(sc.Labels["DOWN"])/float64(n), 100*float64(sc.Labels["NEUTRAL"])/float64(n))
-	if n < 100 {
+	fmt.Printf("Outcomes: %d. Same company + same entry day collapsed: %d removed (%d groups disagreed on direction).\n",
+		c.Total, c.Duplicates, c.DupDisagree)
+	fmt.Printf("Status after dedupe: %s  (only OK is scored)\n", counts(c.Status))
+	fmt.Printf("Excluded from headline (OK but figures rejected): %s\n", counts(c.Excluded))
+	fmt.Printf("Flags kept in headline: %s\n", counts(c.SoftFlags))
+	for i, g := range c.Groups {
+		if g.N == 0 {
+			fmt.Printf("\n[%s] n=0\n", g.Name)
+			continue
+		}
+		head := ""
+		if i == 0 {
+			head = " (HEADLINE)"
+		}
+		profit := "n/a (no profit figures)"
+		if g.ProfitN > 0 {
+			profit = fmt.Sprintf("%s (figures on %d rows)", rate(g.ProfitHits, g.N), g.ProfitN)
+		}
+		fmt.Printf("\n[%s]%s n=%d  model %s | always UP %s, DOWN %s, NEUTRAL %s | profit-up %s\n",
+			g.Name, head, g.N, rate(g.Hits, g.N), rate(g.Labels["UP"], g.N), rate(g.Labels["DOWN"], g.N),
+			rate(g.Labels["NEUTRAL"], g.N), profit)
+		for _, d := range g.ByDir {
+			win, avg := "n/a", "n/a"
+			if d.Trades > 0 {
+				win = fmt.Sprintf("%.0f%%", 100*float64(d.Wins)/float64(d.Trades))
+				avg = fmt.Sprintf("%+.2f%%", d.AvgTradePct())
+			}
+			fmt.Printf("  signal %-7s n=%-3d hit %s | trades %d win rate %s avg after costs %s\n",
+				d.Direction, d.N, rate(d.Hits, d.N), d.Trades, win, avg)
+		}
+	}
+	fmt.Println("\nAll rates in a group use the same rows. profit-up: UP if net profit > year ago, DOWN if lower, else NEUTRAL.")
+	if c.Groups[0].N < 100 {
 		fmt.Println("Note: fewer than 100 scored signals; treat these numbers as anecdotes, not evidence.")
 	}
 }

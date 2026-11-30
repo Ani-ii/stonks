@@ -94,7 +94,7 @@ func TestPricesRoundTripAndLookup(t *testing.T) {
 	}
 }
 
-func TestScoreListAndScorecard(t *testing.T) {
+func TestScoreListAndScoredRows(t *testing.T) {
 	ctx := context.Background()
 	db, ev := openEvalDB(t)
 	pub := time.Date(2026, 10, 27, 19, 13, 0, 0, time.FixedZone("IST", 5*3600+1800)).UnixMilli()
@@ -131,25 +131,31 @@ func TestScoreListAndScorecard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sc, err := ev.Scorecard(ctx, "m1")
+	if _, err := db.Exec(`UPDATE signals SET flags = 'figure_not_in_text,revenue_unverified',
+ extraction_json = '{"is_results":true,"net_profit":{"current":-23.44,"previous_period":null,"year_ago":-6.59}}' WHERE id = ?`, s1); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ev.ScoredRows(ctx, "m1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sc.Lines) != 2 || sc.Labels["UP"] != 2 || sc.Status["OK"] != 2 {
-		t.Fatalf("scorecard: %+v", sc)
+	if len(got) != 2 {
+		t.Fatalf("scored rows: %+v", got)
 	}
-	for _, l := range sc.Lines {
-		switch l.Direction {
-		case "UP":
-			if l.N != 1 || l.Hits != 1 || l.Trades != 1 || l.Wins != 1 || l.AvgTradePct != 2.2 {
-				t.Fatalf("UP line: %+v", l)
-			}
-		case "DOWN":
-			if l.N != 1 || l.Hits != 0 || l.Wins != 0 || l.AvgTradePct != -1.8 {
-				t.Fatalf("DOWN line: %+v", l)
-			}
-		default:
-			t.Fatalf("unexpected line %+v", l)
-		}
+	a, b := got[0], got[1]
+	if a.SignalID != s1 || a.Direction != "UP" || !a.Hit || a.Status != "OK" || a.EntryDate != "2026-10-28" ||
+		a.ExitReason != "target" || a.TradePct != 2.2 || a.CompanyKey != "acme" {
+		t.Fatalf("row 1: %+v", a)
+	}
+	if !a.IsResults || a.ProfitCurrent == nil || *a.ProfitCurrent != -23.44 || a.ProfitYearAgo == nil || *a.ProfitYearAgo != -6.59 ||
+		len(a.Flags) != 2 || a.Flags[0] != "figure_not_in_text" {
+		t.Fatalf("row 1 extraction/flags: %+v", a)
+	}
+	if b.SignalID != s2 || b.Direction != "DOWN" || b.Hit || b.IsResults || b.ProfitCurrent != nil || b.Flags != nil {
+		t.Fatalf("row 2: %+v", b)
+	}
+	if all, _ := ev.ScoredRows(ctx, ""); len(all) != 2 { // m2 signal has no outcome
+		t.Fatalf("model filter off: %d rows", len(all))
 	}
 }
