@@ -120,7 +120,20 @@ func main() {
 		if err := ev.EnsureSchema(ctx); err != nil {
 			die("price tables: %v", err)
 		}
-		go syncPrices(ctx, ev, *priceEvery, logger)
+		// First sync before any analysis, so the first alerts after a start already have full price
+		// history (on 1 Dec the first two alerts showed only 1-day/5-day moves while the sync ran).
+		logger.Printf("price sync: first download before analysing (about 1-2 minutes on a fresh database)")
+		syncOnce(ctx, ev, logger)
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(*priceEvery):
+				}
+				syncOnce(ctx, ev, logger)
+			}
+		}()
 		r.PreMove = func(ctx context.Context, a announce.Announcement) string { return preMoveLine(ctx, ev, a) }
 	}
 	logger.Printf("runner started: db=%s model=%s pdf=%v notify=%s since=%v daily-cap=%d (Ctrl+C to stop)",
@@ -129,28 +142,20 @@ func main() {
 	logger.Println("runner stopped")
 }
 
-// syncPrices keeps the last 45 calendar days of daily price files (D-072) in the database, so the
-// pre-move line uses fresh closes. Today's files appear in the evening (U-21); until then they answer 404
-// and are simply tried again on the next sync.
-func syncPrices(ctx context.Context, ev *store.Eval, every time.Duration, logger *log.Logger) {
+// syncOnce downloads missing daily price files for the last 45 calendar days (D-072), so the pre-move line
+// uses fresh closes. Today's files appear in the evening (U-21); until then they answer 404 and are tried
+// again on the next sync.
+func syncOnce(ctx context.Context, ev *store.Eval, logger *log.Logger) {
 	opts := pricesync.Options{IndexName: "Nifty 50", UseBSE: true, NSEBase: prices.NSEBase, BSEBase: prices.BSEBase,
 		Pause: 700 * time.Millisecond, Out: logger.Writer()}
-	for {
-		now := time.Now()
-		got, err := pricesync.Fetch(ctx, ev, now.AddDate(0, 0, -45), now, now, opts)
-		if ctx.Err() != nil {
-			return
-		}
-		if err != nil {
-			logger.Printf("WARN price sync: %v", err)
-		} else if len(got) > 0 {
-			logger.Printf("price sync: downloaded NSE %d, index %d, BSE %d files", got["NSE"], got["IDX"], got["BSE"])
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(every):
-		}
+	now := time.Now()
+	got, err := pricesync.Fetch(ctx, ev, now.AddDate(0, 0, -45), now, now, opts)
+	switch {
+	case ctx.Err() != nil:
+	case err != nil:
+		logger.Printf("WARN price sync: %v", err)
+	case len(got) > 0:
+		logger.Printf("price sync: downloaded NSE %d, index %d, BSE %d files", got["NSE"], got["IDX"], got["BSE"])
 	}
 }
 
