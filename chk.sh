@@ -1,4 +1,4 @@
-DB=${DB:-$HOME/signals-test-d076.db}
+DB=${DB:-$HOME/spike/signals-test-d076.db}
 check() {
   row=$(sqlite3 "$DB" "SELECT a.attachment_url||'|'||a.attachment_name||'|'||s.id FROM signals s JOIN announcements a ON a.id=s.announcement_id WHERE a.company LIKE '$1%' AND s.flags='figure_not_in_text' LIMIT 1;")
   url=${row%%|*}; rest=${row#*|}; name=${rest%%|*}; sid=${rest##*|}
