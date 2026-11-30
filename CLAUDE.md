@@ -15,7 +15,11 @@ The full project history and decisions are in `DECISIONS.md`, which is the singl
 
 ## Commands (run inside `collector/`)
 - Tests: `go vet ./... && go test ./...`. They must pass before every commit.
-- Collector: `go run ./cmd/collector -db ~/spike/collector.db`. It runs for a long time, so start it in tmux.
+- The collector runs as the systemd user service `stonks-collector` (D-085; unit file copied in `deploy/`).
+  - Status: `systemctl --user status stonks-collector`
+  - Log: `tail -f ~/spike/collector.log`
+  - After changing collector code: `go build -o ~/spike/bin/collector ./cmd/collector && systemctl --user restart stonks-collector`
+  - Never start a second collector by hand (e.g. in tmux) while the service runs.
 - Evaluator on a copy: `go run ./cmd/evaluate -db ~/spike/<copy>.db -fetch=false -redo -model gemini:gemini-3.5-flash-lite`
 - The Go setting `CGO_ENABLED=0` is on. Everything is pure Go and uses the modernc SQLite driver.
 

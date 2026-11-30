@@ -1,0 +1,15 @@
+[Unit]
+Description=stonks NSE/BSE announcement collector (~/spike, D-085)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/spike
+Environment=TZ=Asia/Kolkata
+ExecStart=%h/spike/bin/collector -db %h/spike/collector.db
+Restart=always
+RestartSec=10
+StandardOutput=append:%h/spike/collector.log
+StandardError=append:%h/spike/collector.log
+
+[Install]
+WantedBy=default.target
