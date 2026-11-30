@@ -10,7 +10,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -24,6 +23,7 @@ import (
 
 	"stonks/evaluator"
 	"stonks/prices"
+	"stonks/pricesync"
 	"stonks/store"
 )
 
@@ -77,7 +77,12 @@ func main() {
 			to = today
 		}
 		if *fetch {
-			fetchDays(ctx, ev, first.AddDate(0, 0, -*before), to, today, *indexName, *useBSE, *nseBase, *bseBase, *pause)
+			got, err := pricesync.Fetch(ctx, ev, first.AddDate(0, 0, -*before), to, today, pricesync.Options{
+				IndexName: *indexName, UseBSE: *useBSE, NSEBase: *nseBase, BSEBase: *bseBase, Pause: *pause, Out: os.Stdout})
+			if err != nil && ctx.Err() == nil {
+				log.Fatalf("prices: %v", err)
+			}
+			fmt.Printf("Price files downloaded this run: NSE %d, index %d, BSE %d\n", got["NSE"], got["IDX"], got["BSE"])
 		}
 		cfg := evaluator.Config{TargetPct: *target, StopPct: *stop, CostPct: *cost, NeutralBand: *band, VolDays: 20, MinRelVolume: *minVol}
 		fmt.Printf("\nScoring %d signals (target %.1f%%, stop %.1f%%, cost %.1f%%, neutral band %.1f%%, index %s)\n\n",
@@ -88,7 +93,7 @@ func main() {
 			}
 			pub := time.UnixMilli(r.PublishedMs).In(ist)
 			from, till := pub.AddDate(0, 0, -60).Format(day), pub.AddDate(0, 0, 10).Format(day)
-			stock, src, err := findBars(ctx, ev, r, from, till)
+			stock, src, err := pricesync.FindBars(ctx, ev, r.Source, r.Symbol, r.ScripCode, r.ISIN, from, till)
 			if err != nil {
 				log.Fatalf("prices: %v", err)
 			}
@@ -110,128 +115,6 @@ func main() {
 		log.Fatalf("scorecard: %v", err)
 	}
 	printScorecard(evaluator.BuildCard(scored))
-}
-
-// findBars looks for the stock's daily bars: first under the filing's own exchange code,
-// then by ISIN on NSE, then by ISIN on BSE. Returns the source that had them.
-func findBars(ctx context.Context, ev *store.Eval, r store.ScoreRow, from, to string) ([]evaluator.Bar, string, error) {
-	type try struct{ src, code, isin string }
-	var tries []try
-	if r.Source == "NSE" && r.Symbol != "" {
-		tries = append(tries, try{"NSE", r.Symbol, ""})
-	}
-	if r.Source == "BSE" && r.ScripCode != "" {
-		tries = append(tries, try{"BSE", r.ScripCode, ""})
-	}
-	if r.ISIN != "" {
-		tries = append(tries, try{"NSE", "", r.ISIN}, try{"BSE", "", r.ISIN})
-	}
-	for _, t := range tries {
-		var bars []evaluator.Bar
-		var err error
-		if t.isin != "" {
-			bars, err = ev.BarsByISIN(ctx, t.src, t.isin, from, to)
-		} else {
-			bars, err = ev.Bars(ctx, t.src, t.code, from, to)
-		}
-		if err != nil {
-			return nil, "", err
-		}
-		if len(bars) > 0 {
-			return bars, t.src, nil
-		}
-	}
-	return nil, "", nil
-}
-
-type job struct {
-	src   string
-	url   func(time.Time) string
-	parse func([]byte) ([]prices.DayBar, error)
-}
-
-// fetchDays downloads every missing weekday file between from and to, newest first.
-// Holidays (404) are remembered for past dates. A web page instead of a file (what BSE sends
-// for dates it has no file for) counts as "no file" only after a real file arrived from that
-// source in this run, so a block page cannot silently mark everything as missing. A source that
-// fails 5 times in a row, or returns a file in an unexpected format, is skipped for the rest of the run.
-func fetchDays(ctx context.Context, ev *store.Eval, from, to, today time.Time, indexName string, useBSE bool, nseBase, bseBase string, pause time.Duration) {
-	cl := prices.NewClient()
-	jobs := []job{
-		{"NSE", func(d time.Time) string { return prices.NSEBhavURL(nseBase, d) },
-			func(b []byte) ([]prices.DayBar, error) { return prices.ParseUDiFF(b, "NSE") }},
-		{"IDX", func(d time.Time) string { return prices.NSEIndexURL(nseBase, d) },
-			func(b []byte) ([]prices.DayBar, error) {
-				bar, err := prices.ParseNSEIndex(b, indexName)
-				if err != nil {
-					return nil, err
-				}
-				return []prices.DayBar{bar}, nil
-			}},
-	}
-	if useBSE {
-		jobs = append(jobs, job{"BSE", func(d time.Time) string { return prices.BSEBhavURL(bseBase, d) },
-			func(b []byte) ([]prices.DayBar, error) { return prices.ParseUDiFF(b, "BSE") }})
-	}
-	todayStr := today.Format(day)
-	streak := map[string]int{}
-	got := map[string]int{}
-	start := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, ist)
-	end := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, ist)
-	for d := end; !d.Before(start); d = d.AddDate(0, 0, -1) {
-		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday {
-			continue
-		}
-		date := d.Format(day)
-		for _, j := range jobs {
-			if ctx.Err() != nil {
-				return
-			}
-			if streak[j.src] >= 5 {
-				continue
-			}
-			if has, err := ev.HasDay(ctx, j.src, date); err != nil || has {
-				continue
-			}
-			data, err := cl.Get(ctx, j.url(d))
-			time.Sleep(pause)
-			switch {
-			case errors.Is(err, prices.ErrNotFound):
-				if date < todayStr {
-					_ = ev.SaveDay(ctx, j.src, date, "NOT_FOUND", nil, time.Now())
-				}
-				streak[j.src] = 0
-				continue
-			case errors.Is(err, prices.ErrHTML):
-				if got[j.src] > 0 && date < todayStr {
-					_ = ev.SaveDay(ctx, j.src, date, "NOT_FOUND", nil, time.Now())
-					streak[j.src] = 0
-					continue
-				}
-				streak[j.src]++
-				if streak[j.src] == 5 {
-					fmt.Printf("WARN %s: got web pages instead of files 5 times in a row (blocked, or no files for these dates); skipped for this run\n", j.src)
-				}
-				continue
-			case err != nil:
-				streak[j.src]++
-				fmt.Printf("WARN %s %s: %v\n", j.src, date, err)
-				continue
-			}
-			bars, err := j.parse(data)
-			if err != nil {
-				streak[j.src] = 5 // wrong format: stop this source and show the reason once
-				fmt.Printf("WARN %s %s: %v\nWARN %s skipped for this run\n", j.src, date, err, j.src)
-				continue
-			}
-			if err := ev.SaveDay(ctx, j.src, date, "OK", bars, time.Now()); err != nil {
-				log.Fatalf("save prices: %v", err)
-			}
-			streak[j.src] = 0
-			got[j.src]++
-		}
-	}
-	fmt.Printf("Price files downloaded this run: NSE %d, index %d, BSE %d\n", got["NSE"], got["IDX"], got["BSE"])
 }
 
 func printLine(r store.ScoreRow, res evaluator.Result) {

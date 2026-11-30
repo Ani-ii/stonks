@@ -75,6 +75,9 @@ type Runner struct {
 	Text func(ctx context.Context, a announce.Announcement) (string, error) // nil = metadata only
 	Link func(a announce.Announcement) string                               // attachment link for alerts, may be nil
 	N    Notifier                                                           // nil = no alerts
+	// PreMove returns a one-line "already moved?" summary for the alert (D-084); nil or "" = no line.
+	// Informational only: it never changes the signal.
+	PreMove func(ctx context.Context, a announce.Announcement) string
 	Cfg  Config
 	Now  func() time.Time
 	Log  *log.Logger
@@ -241,7 +244,11 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 		strings.TrimSpace(row.A.Category+" / "+row.A.Subcategory), strings.ToUpper(sig.Direction), sig.Confidence, sig.Materiality, len(text))
 
 	if r.N != nil && id != 0 && r.shouldAlert(sig) {
-		if _, err := r.N.Send(ctx, r.FormatMessage(row, sig)); err != nil {
+		pre := ""
+		if r.PreMove != nil {
+			pre = r.PreMove(ctx, row.A)
+		}
+		if _, err := r.N.Send(ctx, r.FormatMessage(row, sig, pre)); err != nil {
 			r.Log.Printf("ERROR sending alert for #%d: %v", row.ID, err)
 		} else if err := r.S.MarkNotified(ctx, id, r.Now()); err != nil {
 			r.Log.Printf("ERROR marking alert as sent: %v", err)
@@ -267,8 +274,9 @@ func (r *Runner) shouldAlert(s analyzer.Signal) bool {
 		s.Confidence >= r.Cfg.MinConfidence
 }
 
-// FormatMessage builds the alert text. Times are IST, as published by the exchanges.
-func (r *Runner) FormatMessage(row store.Row, s analyzer.Signal) string {
+// FormatMessage builds the alert text. Times are IST, as published by the exchanges. preMove is the
+// optional "already moved?" line (D-084).
+func (r *Runner) FormatMessage(row store.Row, s analyzer.Signal, preMove string) string {
 	a := row.A
 	head := map[string]string{"up": "▲ UP", "down": "▼ DOWN", "neutral": "● NEUTRAL"}[s.Direction]
 	var b strings.Builder
@@ -281,6 +289,9 @@ func (r *Runner) FormatMessage(row store.Row, s analyzer.Signal) string {
 		fmt.Fprintf(&b, ", detected %ds later", int(row.FirstSeen.Sub(a.DisseminatedAt).Seconds()))
 	}
 	fmt.Fprintf(&b, "\nConfidence %.2f · materiality %s · %s\n%s\n", s.Confidence, s.Materiality, s.Model, s.Reason)
+	if preMove != "" {
+		fmt.Fprintf(&b, "%s\n", preMove)
+	}
 	if r.Link != nil {
 		if u := r.Link(a); u != "" {
 			fmt.Fprintf(&b, "%s\n", u)

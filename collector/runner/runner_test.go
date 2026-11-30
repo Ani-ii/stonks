@@ -343,3 +343,33 @@ func TestOldFilingsOutsideTheWindowAreIgnored(t *testing.T) {
 		t.Fatalf("filing outside the %v window must be ignored: calls=%d triage=%v", r.Cfg.Since, m.calls, f.triage)
 	}
 }
+
+func TestPreMoveLineIsAddedToAlertsOnly(t *testing.T) {
+	answers := map[string]analyzer.Signal{"1": sig("up", 0.8, "high"), "2": sig("neutral", 0.9, "high"), "3": sig("down", 0.8, "high")}
+	m := &fakeModel{answer: func(in analyzer.Input) (analyzer.Signal, error) { return answers[in.Filing.SourceID], nil }}
+	r, f, _ := setup(m)
+	n := &fakeNotifier{}
+	r.N = n
+	var asked []string
+	r.PreMove = func(_ context.Context, a announce.Announcement) string {
+		asked = append(asked, a.SourceID)
+		if a.SourceID == "3" {
+			return "" // no prices: no line
+		}
+		return "Before filing (as of 2026-10-28 close): 5d +6.2%"
+	}
+	for i := 1; i <= 3; i++ {
+		f.add(filing("BSE", fmt.Sprint(i), fmt.Sprintf("Company%d Ltd", i), "Result", "Financial Results", time.Duration(i)*time.Minute*20))
+	}
+	r.Cfg.EventWindow = time.Minute
+	r.Step(context.Background())
+	if len(n.msgs) != 2 || strings.Join(asked, ",") != "1,3" {
+		t.Fatalf("alerts=%d asked=%v (neutral must not ask)", len(n.msgs), asked)
+	}
+	if !strings.Contains(n.msgs[0], "Before filing (as of 2026-10-28 close): 5d +6.2%\n") {
+		t.Errorf("pre-move line missing:\n%s", n.msgs[0])
+	}
+	if strings.Contains(n.msgs[1], "Before filing") || strings.Contains(n.msgs[1], "\n\n") {
+		t.Errorf("empty pre-move must add nothing:\n%s", n.msgs[1])
+	}
+}
