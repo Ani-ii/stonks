@@ -49,3 +49,13 @@ Thumbs.db
 # vendor/
 # Generated probe output
 /out/
+
+# Compiled binaries from `go build` in cmd/*
+collector/cmd/*/analyze
+collector/cmd/*/collector
+collector/cmd/*/evaluate
+collector/cmd/*/probe
+collector/cmd/*/runner
+
+# Local backups (git history already covers these)
+*.bak-before-*/
