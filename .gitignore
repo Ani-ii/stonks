@@ -59,3 +59,4 @@ collector/cmd/*/runner
 
 # Local backups (git history already covers these)
 *.bak-before-*/
+status-alert.json
