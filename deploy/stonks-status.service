@@ -1,0 +1,11 @@
+[Unit]
+Description=stonks gap alert: Telegram message when the collector goes quiet or had a gap (~/spike, D-092)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/spike
+Environment=TZ=Asia/Kolkata
+# Secrets from ~/.stonks.env (D-047). Use -alert print to log only.
+ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/status" -db "$HOME/spike/collector.db" -alert telegram'
+StandardOutput=append:%h/spike/status.log
+StandardError=append:%h/spike/status.log

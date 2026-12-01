@@ -5,7 +5,7 @@ Description=stonks evaluator: download price files, score signals, send verdicts
 Type=oneshot
 WorkingDirectory=%h/spike
 Environment=TZ=Asia/Kolkata
-# Change -notify print to -notify telegram once Telegram is set up (secrets from ~/.stonks.env, D-047).
-ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/evaluate" -db "$HOME/spike/collector.db" -model gemini:gemini-3.5-flash-lite -notify print'
+# Telegram is on since 1 Dec (D-091); use -notify print to go back to log-only (secrets from ~/.stonks.env, D-047).
+ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/evaluate" -db "$HOME/spike/collector.db" -model gemini:gemini-3.5-flash-lite -notify telegram'
 StandardOutput=append:%h/spike/evaluate.log
 StandardError=append:%h/spike/evaluate.log

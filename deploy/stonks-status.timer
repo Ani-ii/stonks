@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the stonks collector every 10 minutes and alert on silence or gaps (D-092)
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

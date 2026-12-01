@@ -1,12 +1,12 @@
 [Unit]
-Description=stonks runner: triage, Gemini analysis, alerts printed to log (~/spike, D-086)
+Description=stonks runner: triage, Gemini analysis, alerts to Telegram (~/spike, D-086, D-091)
 After=network-online.target stonks-collector.service
 
 [Service]
 WorkingDirectory=%h/spike
 Environment=TZ=Asia/Kolkata
 # Secrets come from ~/.stonks.env (export lines), never from this file (D-046, D-047).
-ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/runner" -db "$HOME/spike/collector.db" -provider gemini -notify print'
+ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/runner" -db "$HOME/spike/collector.db" -provider gemini -notify telegram'
 Restart=always
 RestartSec=30
 StandardOutput=append:%h/spike/runner.log

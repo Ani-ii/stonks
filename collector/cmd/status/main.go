@@ -4,11 +4,17 @@
 //
 // It opens the database read-only, so it is safe at any time. Exit code 1 when the collector is stale
 // (no new row for -stale during weekday busy hours), so it can drive an alert later.
+//
+// With -alert print|telegram it prints nothing else and sends one message per STALE episode and per
+// collector gap, remembering what it sent in -state (D-092). Run by stonks-status.timer every 10 minutes;
+// Telegram needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (source ~/.stonks.env).
 package main
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -18,6 +24,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"stonks/health"
+	"stonks/notify"
 )
 
 func main() {
@@ -25,6 +32,9 @@ func main() {
 	lookback := flag.Duration("lookback", 14*24*time.Hour, "how far back to look for collector gaps")
 	minGap := flag.Duration("min-gap", 30*time.Minute, "a silence this long inside weekday 09:00-21:00 IST counts as a gap")
 	stale := flag.Duration("stale", 15*time.Minute, "busy-hours silence after which the collector counts as stale (exit code 1)")
+	alertMode := flag.String("alert", "off", "off (print the report), print or telegram (send STALE/gap alerts only)")
+	statePath := flag.String("state", os.ExpandEnv("$HOME/spike/status-alert.json"), "with -alert: file that remembers what was already sent")
+	recent := flag.Duration("recent", 6*time.Hour, "with -alert: report a closed gap only if it ended this recently")
 	flag.Parse()
 
 	if _, err := os.Stat(*dbPath); err != nil {
@@ -43,6 +53,13 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "report: %v\n", err)
 		os.Exit(2)
+	}
+	if *alertMode != "off" {
+		if err := sendAlerts(r, *alertMode, *statePath, *stale, *recent); err != nil {
+			fmt.Fprintf(os.Stderr, "alert: %v\n", err)
+			os.Exit(2)
+		}
+		return
 	}
 	ist := func(t time.Time) string { return t.In(health.IST).Format("Mon 02 Jan 15:04") }
 
@@ -114,4 +131,44 @@ func counts(m map[string]int) string {
 		parts = append(parts, fmt.Sprintf("%s %d", name, m[k]))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// sendAlerts sends what health.Alerts decides and saves the state only after every message went out, so
+// a failed send is retried by the next run.
+func sendAlerts(r health.Report, mode, statePath string, stale, recent time.Duration) error {
+	var out interface {
+		Send(ctx context.Context, text string) (int64, error)
+	}
+	switch mode {
+	case "print":
+		out = notify.Printer{W: os.Stdout}
+	case "telegram":
+		tg := notify.NewTelegram(os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID"))
+		if err := tg.Check(); err != nil {
+			return err
+		}
+		out = tg
+	default:
+		return fmt.Errorf("unknown -alert %q; use off, print or telegram", mode)
+	}
+	var st health.AlertState
+	if b, err := os.ReadFile(statePath); err == nil {
+		if err := json.Unmarshal(b, &st); err != nil {
+			return fmt.Errorf("state %s: %w", statePath, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	msgs, next := health.Alerts(r, st, stale, recent)
+	for _, m := range msgs {
+		if _, err := out.Send(context.Background(), m); err != nil {
+			return err
+		}
+		fmt.Printf("%s sent: %s\n", time.Now().In(health.IST).Format("2006-01-02 15:04"), m)
+	}
+	if next == st {
+		return nil
+	}
+	b, _ := json.Marshal(next)
+	return os.WriteFile(statePath, b, 0o644)
 }
