@@ -1,0 +1,9 @@
+[Unit]
+Description=Run stonks housekeeping daily at 03:30 IST (D-093)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

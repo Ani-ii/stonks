@@ -11,6 +11,7 @@
 #   stonks-evaluate.timer     09:00 and 23:45 IST: download prices, score signals, verdicts (Telegram since D-091)
 #   stonks-digest.timer       23:55 IST: daily digest (Telegram since D-091)
 #   stonks-status.timer       every 10 min: Telegram alert when the collector is quiet or had a gap (D-092)
+#   stonks-housekeep.timer    03:30 IST: rotate ~/spike/*.log (10 MB, keep 8), delete PDF-text cache older than 30 days (D-093)
 set -euo pipefail
 
 SPIKE="$HOME/spike"
@@ -42,7 +43,7 @@ echo "== installing units"
 mkdir -p "$UNITS"
 cp "$SPIKE"/deploy/stonks-*.service "$SPIKE"/deploy/stonks-*.timer "$UNITS/"
 systemctl --user daemon-reload
-systemctl --user enable --now stonks-collector.service stonks-runner.service stonks-evaluate.timer stonks-digest.timer stonks-status.timer
+systemctl --user enable --now stonks-collector.service stonks-runner.service stonks-evaluate.timer stonks-digest.timer stonks-status.timer stonks-housekeep.timer
 systemctl --user restart stonks-collector.service
 
 echo "== status"

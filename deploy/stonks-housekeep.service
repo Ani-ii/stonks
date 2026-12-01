@@ -1,0 +1,10 @@
+[Unit]
+Description=stonks housekeeping: rotate logs, prune the PDF-text cache (~/spike, D-093)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/spike
+Environment=TZ=Asia/Kolkata
+ExecStart=/bin/bash %h/spike/deploy/housekeep.sh
+StandardOutput=append:%h/spike/housekeep.log
+StandardError=append:%h/spike/housekeep.log
