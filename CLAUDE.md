@@ -17,19 +17,19 @@ The full project history and decisions are in `DECISIONS.md`, which is the singl
 
 ## Commands (run inside `collector/`)
 - Tests: `go vet ./... && go test ./...`. They must pass before every commit.
-- The collector runs as the systemd user service `stonks-collector` (D-085; unit file copied in `deploy/`).
-  - Status: `systemctl --user status stonks-collector`
-  - Log: `tail -f ~/spike/collector.log`
-  - After changing collector code: `go build -o ~/spike/bin/collector ./cmd/collector && systemctl --user restart stonks-collector`
-  - Never start a second collector by hand (e.g. in tmux) while the service runs.
-- Install or enable everything: `bash ~/spike/deploy/install.sh`. To only rebuild binaries and restart services: `install.sh build`. Unit files are in `deploy/` (D-086).
-- Health: `~/spike/bin/status -db ~/spike/collector.db`. It's read-only, and its exit code is 1 when the collector or one exchange is stale (D-094).
+- **Production runs ONLY on the Oracle VM** (D-095): ssh alias `stonks-vps` (user `ubuntu`, key `~/.ssh/oracle_stonks`, alias in `~/.ssh/config`). The laptop is dev only: its stonks units are masked (unit files moved to `~/.config/systemd/user.disabled-d095/`). Never start a collector, runner or timer on the laptop, not even by hand in tmux: that means double Telegram alerts and double Gemini quota.
+  - Deploy (from the laptop, after committing): `bash ~/spike/deploy/deploy.sh`. It tests, cross-builds, copies, smoke-tests and restarts on the VM; `-n` stages only. Rollback steps are in the script header.
+  - Status: `ssh stonks-vps systemctl --user status stonks-collector stonks-runner`
+  - Logs: `ssh stonks-vps tail -f ~/spike/collector.log` (also runner.log, evaluate.log, status.log)
+  - `deploy/install.sh` runs only on the VM (refuses without `~/.stonks-prod`). Unit files are in `deploy/` (D-086).
+- Health: `ssh stonks-vps '~/spike/bin/status -db ~/spike/collector.db'`. It's read-only, and its exit code is 1 when the collector or one exchange is stale (D-094).
 - API: `~/spike/bin/api -db ~/spike/collector.db`, then `curl 127.0.0.1:8080/v1/signals?limit=5`. Read-only, localhost only.
 - Evaluator on a copy: `go run ./cmd/evaluate -db ~/spike/<copy>.db -fetch=false -redo -model gemini:gemini-3.5-flash-lite`
 - The Go setting `CGO_ENABLED=0` is on. Everything is pure Go and uses the modernc SQLite driver.
 
 ## Data files (in `~/spike/`, ignored by git)
-- `collector.db` is the LIVE database. Never run experiments, `-redo` runs or hand migrations on it without asking.
+- The LIVE database is `~/spike/collector.db` **on the VM**. Never run experiments, `-redo` runs or hand migrations on it without asking. For a fresh copy: `ssh stonks-vps "sqlite3 ~/spike/collector.db '.backup /tmp/live.db'" && scp stonks-vps:/tmp/live.db ~/spike/<name>.db`.
+- `~/spike/collector.db` on the laptop is frozen at the cutover (3 Dec 2026 22:55 IST). Don't treat it as live.
 - Test copies:
   - `signals-test-d076.db` is the original 23 signals. Read only.
   - `signals-test-d075.db` is the working copy.
