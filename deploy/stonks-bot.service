@@ -1,0 +1,17 @@
+[Unit]
+Description=stonks bot: answers /open, /stats, /help in the configured Telegram chats (~/spike, D-099)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/spike
+Environment=TZ=Asia/Kolkata
+# Secrets come from ~/.stonks.env (export lines), never from this file (D-046, D-047). Read-only on the DB.
+# Only one getUpdates reader may run per bot token: VM only (D-095).
+ExecStart=/bin/bash -c 'source "$HOME/.stonks.env" && exec "$HOME/spike/bin/bot" -db "$HOME/spike/collector.db" -model gemini:gemini-3.5-flash-lite'
+Restart=always
+RestartSec=30
+StandardOutput=append:%h/spike/bot.log
+StandardError=append:%h/spike/bot.log
+
+[Install]
+WantedBy=default.target

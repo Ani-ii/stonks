@@ -14,6 +14,7 @@
 #   stonks-collector.service  polls NSE/BSE
 #   stonks-runner.service     triage + Gemini analysis + alerts
 #                             (alerts to Telegram since D-091; uses the Gemini free tier, at most 450 calls per 24 h)
+#   stonks-bot.service        answers /open, /stats, /help in the configured Telegram chats (D-099)
 #   stonks-evaluate.timer     09:00 and 23:45 IST: download prices, score signals, verdicts (Telegram since D-091)
 #   stonks-digest.timer       23:55 IST: daily digest (Telegram since D-091)
 #   stonks-status.timer       every 10 min: Telegram alert when the collector or one exchange is quiet (D-092, D-094)
@@ -23,7 +24,7 @@ set -euo pipefail
 SPIKE="$HOME/spike"
 UNITS="$HOME/.config/systemd/user"
 MODE="${1:-all}"
-SERVICES=(stonks-collector.service stonks-runner.service)
+SERVICES=(stonks-collector.service stonks-runner.service stonks-bot.service)
 TIMERS=(stonks-evaluate.timer stonks-digest.timer stonks-status.timer stonks-housekeep.timer)
 
 if [[ ! -f "$HOME/.stonks-prod" ]]; then
@@ -37,7 +38,7 @@ if [[ "$MODE" == "all" || "$MODE" == "build" ]]; then
 	cd "$SPIKE/collector"
 	go vet ./...
 	go test ./... >/dev/null
-	for cmd in collector runner evaluate status api; do
+	for cmd in collector runner evaluate status api bot; do
 		go build -o "$SPIKE/bin/$cmd" "./cmd/$cmd"
 	done
 	echo "   built: $(ls "$SPIKE/bin" | tr '\n' ' ')"
@@ -72,5 +73,5 @@ echo "== status"
 systemctl --user --no-pager list-units 'stonks-*'
 systemctl --user --no-pager list-timers 'stonks-*'
 echo
-echo "Logs: tail -f ~/spike/runner.log   ~/spike/collector.log   ~/spike/evaluate.log   ~/spike/status.log"
+echo "Logs: tail -f ~/spike/runner.log   ~/spike/bot.log   ~/spike/collector.log   ~/spike/evaluate.log   ~/spike/status.log"
 echo "Health: ~/spike/bin/status -db ~/spike/collector.db"

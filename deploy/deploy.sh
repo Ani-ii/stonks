@@ -16,7 +16,7 @@ set -euo pipefail
 
 HOST="${STONKS_HOST:-stonks-vps}"
 SPIKE="$HOME/spike"
-CMDS=(collector runner evaluate status api)
+CMDS=(collector runner evaluate status api bot)
 DRY=""
 [[ "${1:-}" == "-n" ]] && DRY=1
 
@@ -25,7 +25,7 @@ if [[ -f "$HOME/.stonks-prod" ]]; then
 	echo "refusing: this machine has ~/.stonks-prod; deploy.sh runs on the laptop, not on the VM"
 	exit 3
 fi
-for u in stonks-collector.service stonks-runner.service; do
+for u in stonks-collector.service stonks-runner.service stonks-bot.service; do
 	if systemctl --user is-active --quiet "$u" 2>/dev/null; then
 		echo "refusing: $u is running on this laptop. Production is the VM only (D-095)."
 		exit 3
@@ -73,6 +73,6 @@ ssh -o BatchMode=yes "$HOST" 'set -e; cd ~/spike
 	rm -rf bin.prev; [[ -d bin ]] && mv bin bin.prev; mv bin.new bin
 	bash deploy/install.sh units >/dev/null
 	sleep 5
-	systemctl --user is-active --quiet stonks-collector stonks-runner || { systemctl --user --no-pager status stonks-collector stonks-runner | tail -20; exit 1; }
+	systemctl --user is-active --quiet stonks-collector stonks-runner stonks-bot || { systemctl --user --no-pager status stonks-collector stonks-runner stonks-bot | tail -20; exit 1; }
 	echo "   running version $(cat bin/VERSION | tr "\n" " ")"
 	~/spike/bin/status -db ~/spike/collector.db | head -8 || true'

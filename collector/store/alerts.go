@@ -76,3 +76,63 @@ func (e *Eval) MarkTradeResult(ctx context.Context, signalID, messageID int64, n
 		now.UnixMilli(), messageID, signalID)
 	return err
 }
+
+// OpenTrade is a paper trade whose entry was posted and whose result has not been sent (D-099).
+type OpenTrade struct {
+	SignalID  int64
+	Company   string
+	Source    string
+	Direction string // UP or DOWN
+	PostedMs  int64
+	Status    string // outcome status so far; '' = not scored yet, NO_PRICES = waiting for price files
+}
+
+// OpenTrades lists posted paper trades still waiting for their result, oldest first.
+func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, COALESCE(a.company,''), a.source, UPPER(s.direction), al.trade_ms, COALESCE(o.status,'')
+ FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN announcements a ON a.id = s.announcement_id
+ LEFT JOIN outcomes o ON o.signal_id = s.id
+ WHERE al.trade_ms IS NOT NULL AND al.trade_result_ms IS NULL AND (? = '' OR s.model = ?)
+ ORDER BY al.trade_ms, al.signal_id`, model, model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []OpenTrade
+	for rows.Next() {
+		var t OpenTrade
+		if err := rows.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Status); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// ClosedTrade is a posted paper trade whose result was sent.
+type ClosedTrade struct {
+	Direction string // UP or DOWN
+	Traded    bool   // false: not traded (illiquid, not traded that day, ...)
+	TradePct  float64
+}
+
+// ClosedTrades lists posted paper trades whose result was sent, in posting order.
+func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT UPPER(s.direction), o.status = 'OK' AND o.exit_reason NOT IN ('', 'no_trade'), o.trade_pct
+ FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN outcomes o ON o.signal_id = s.id
+ WHERE al.trade_ms IS NOT NULL AND al.trade_result_ms IS NOT NULL AND (? = '' OR s.model = ?)
+ ORDER BY al.trade_ms, al.signal_id`, model, model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ClosedTrade
+	for rows.Next() {
+		var t ClosedTrade
+		if err := rows.Scan(&t.Direction, &t.Traded, &t.TradePct); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}

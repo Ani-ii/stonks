@@ -3,8 +3,11 @@ package notify
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -26,7 +29,7 @@ func TestRouterPerDirectionChats(t *testing.T) {
 	r, err := NewRouter("telegram", env(map[string]string{
 		"TELEGRAM_BOT_TOKEN": "1:abc", "TELEGRAM_CHAT_ID": "-100",
 		"TELEGRAM_UP_CHAT_ID": "-200", "TELEGRAM_UP_BOT_TOKEN": "2:def",
-		"TELEGRAM_DOWN_CHAT_ID": "-300", // main bot
+		"TELEGRAM_DOWN_CHAT_ID":   "-300", // main bot
 		"TELEGRAM_TRADES_CHAT_ID": "-400",
 	}), nil)
 	if err != nil {
@@ -83,5 +86,31 @@ func TestRouterPrintModeLabelsChats(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
+	}
+}
+
+func TestGetUpdatesAndUsername(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/getUpdates"):
+			w.Write([]byte(`{"ok":true,"result":[{"update_id":7,"message":{"message_id":42,"date":1764800000,"text":"/open","chat":{"id":-5250105412}}},{"update_id":8}]}`))
+		case strings.HasSuffix(r.URL.Path, "/getMe"):
+			w.Write([]byte(`{"ok":true,"result":{"username":"StonksBot"}}`))
+		default:
+			w.Write([]byte(`{"ok":false,"description":"bad request: secret 1:abc"}`))
+		}
+	}))
+	defer srv.Close()
+	tg := NewTelegram("1:abc", "-100")
+	tg.BaseURL = srv.URL
+	ups, err := tg.GetUpdates(context.Background(), 0, time.Second)
+	if err != nil || len(ups) != 2 || ups[0].ID != 7 || ups[0].ChatID != "-5250105412" || ups[0].MessageID != 42 || ups[0].Text != "/open" || ups[1].Text != "" {
+		t.Fatalf("updates: %+v %v", ups, err)
+	}
+	if name, err := tg.Username(context.Background()); err != nil || name != "StonksBot" {
+		t.Fatalf("username %q %v", name, err)
+	}
+	if err := tg.SetCommands(context.Background(), [][2]string{{"open", "x"}}); err == nil || strings.Contains(err.Error(), "1:abc") {
+		t.Fatalf("error must be returned with the token scrubbed: %v", err)
 	}
 }

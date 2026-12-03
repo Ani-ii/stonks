@@ -61,3 +61,43 @@ func TestAlertChatsAndPaperTrades(t *testing.T) {
 		t.Fatalf("a trade result must not mark the verdict: %+v", v)
 	}
 }
+
+func TestOpenAndClosedTrades(t *testing.T) {
+	ctx := context.Background()
+	db, ev := openEvalDB(t)
+	s := New(db)
+	pub := time.Date(2026, 12, 3, 19, 0, 0, 0, time.FixedZone("IST", 5*3600+1800)).UnixMilli()
+	s1 := addSignal(t, db, 1, "NSE", "ACME", "", "Acme Ltd", "up", "m1", pub)
+	s2 := addSignal(t, db, 2, "BSE", "", "500001", "Beta Ltd", "down", "m1", pub+1000)
+	s3 := addSignal(t, db, 3, "NSE", "GAMMA", "", "Gamma Ltd", "up", "m1", pub+2000)
+	now := time.UnixMilli(pub + 5000)
+	for i, id := range []int64{s1, s2, s3} {
+		if err := s.MarkNotified(ctx, id, int64(100+i), "", now); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.MarkTradeOpened(ctx, id, int64(700+i), "-400", now.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ev.SaveOutcome(ctx, s1, "NSE", evaluator.Result{Status: "OK", EntryDate: "2026-12-04", ExitReason: "stop", TradePct: -1.8}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.SaveOutcome(ctx, s2, "BSE", evaluator.Result{Status: "NO_PRICES"}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.MarkTradeResult(ctx, s1, 900, now); err != nil {
+		t.Fatal(err)
+	}
+	open, err := ev.OpenTrades(ctx, "m1")
+	if err != nil || len(open) != 2 || open[0].SignalID != s2 || open[0].Status != "NO_PRICES" || open[0].Direction != "DOWN" ||
+		open[1].SignalID != s3 || open[1].Status != "" || open[1].Company != "Gamma Ltd" {
+		t.Fatalf("open trades: %+v %v", open, err)
+	}
+	closed, err := ev.ClosedTrades(ctx, "m1")
+	if err != nil || len(closed) != 1 || !closed[0].Traded || closed[0].TradePct != -1.8 || closed[0].Direction != "UP" {
+		t.Fatalf("closed trades: %+v %v", closed, err)
+	}
+	if o, _ := ev.OpenTrades(ctx, "m2"); len(o) != 0 {
+		t.Fatalf("model filter: %+v", o)
+	}
+}
