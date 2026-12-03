@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 )
 
@@ -44,7 +45,9 @@ func ensureAlertColumns(ctx context.Context, db *sql.DB) error {
 		if have[c.name] {
 			continue
 		}
-		if _, err := db.ExecContext(ctx, `ALTER TABLE alerts ADD COLUMN `+c.name+` `+c.def); err != nil {
+		// Collector and runner start together and may both add the column: losing that race is fine.
+		if _, err := db.ExecContext(ctx, `ALTER TABLE alerts ADD COLUMN `+c.name+` `+c.def); err != nil &&
+			!strings.Contains(err.Error(), "duplicate column name") {
 			return err
 		}
 	}
