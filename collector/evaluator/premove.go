@@ -68,3 +68,53 @@ func (f PreMove) Summary() string {
 	}
 	return strings.Join(parts, " · ")
 }
+
+// Plain is the reader-friendly version used in alerts (D-097): one line of moves in plain periods
+// (1 day / 1 week / 1 month = 1 / 5 / 20 trading sessions), the nearer end of the 1-month range, and the
+// normal daily swing. Returns nil when no feature is available.
+func (f PreMove) Plain() []string {
+	var lines, moves []string
+	if f.HasReturn1D {
+		moves = append(moves, fmt.Sprintf("1 day %+.1f%%", f.Return1D))
+	}
+	if f.HasReturn5D {
+		moves = append(moves, fmt.Sprintf("1 week %+.1f%%", f.Return5D))
+	}
+	if f.HasReturn20D {
+		moves = append(moves, fmt.Sprintf("1 month %+.1f%%", f.Return20D))
+	}
+	if len(moves) > 0 {
+		lines = append(lines, strings.Join(moves, " · "))
+	}
+	// Only the nearer end of the range: "1.5% below its 1-month high" says more than both distances.
+	switch {
+	case f.HasDistance20DHigh && f.HasDistance20DLow:
+		if -f.Distance20DHigh <= f.Distance20DLow {
+			lines = append(lines, nearHigh(f.Distance20DHigh))
+		} else {
+			lines = append(lines, nearLow(f.Distance20DLow))
+		}
+	case f.HasDistance20DHigh:
+		lines = append(lines, nearHigh(f.Distance20DHigh))
+	case f.HasDistance20DLow:
+		lines = append(lines, nearLow(f.Distance20DLow))
+	}
+	if f.HasVolatility20D {
+		lines = append(lines, fmt.Sprintf("Normal daily swing ±%.1f%%", f.Volatility20D))
+	}
+	return lines
+}
+
+func nearHigh(d float64) string {
+	if d > -0.05 {
+		return "At its 1-month high"
+	}
+	return fmt.Sprintf("%.1f%% below its 1-month high", -d)
+}
+
+func nearLow(d float64) string {
+	if d < 0.05 {
+		return "At its 1-month low"
+	}
+	return fmt.Sprintf("%.1f%% above its 1-month low", d)
+}

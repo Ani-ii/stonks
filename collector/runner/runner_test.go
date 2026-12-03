@@ -195,8 +195,8 @@ func TestAlertRules(t *testing.T) {
 	if len(f.signals) != 5 || len(n.msgs) != 2 {
 		t.Fatalf("signals=%d alerts=%d, want 5 and 2", len(f.signals), len(n.msgs))
 	}
-	if !strings.Contains(n.msgs[0], "▲ UP") || !strings.Contains(n.msgs[0], "Company1 Ltd") || !strings.Contains(n.msgs[0], "https://example.test/1.pdf") ||
-		!strings.Contains(n.msgs[0], "Experimental signal") || !strings.Contains(n.msgs[0], "detected 30s later") {
+	if !strings.Contains(n.msgs[0], "🟢 UP · Company1 Ltd (BSE)") || !strings.Contains(n.msgs[0], "% confident") || !strings.Contains(n.msgs[0], "https://example.test/1.pdf") ||
+		!strings.Contains(n.msgs[0], "not investment advice") || !strings.Contains(n.msgs[0], "seen 30s later") {
 		t.Errorf("alert text wrong:\n%s", n.msgs[0])
 	}
 	if !f.notified[1] || f.notified[2] {
@@ -356,7 +356,7 @@ func TestPreMoveLineIsAddedToAlertsOnly(t *testing.T) {
 		if a.SourceID == "3" {
 			return "" // no prices: no line
 		}
-		return "Before filing (as of 2026-10-28 close): 5d +6.2%"
+		return "Before this news (prices to 28 Oct close):\n• 1 week +6.2%"
 	}
 	for i := 1; i <= 3; i++ {
 		f.add(filing("BSE", fmt.Sprint(i), fmt.Sprintf("Company%d Ltd", i), "Result", "Financial Results", time.Duration(i)*time.Minute*20))
@@ -366,10 +366,24 @@ func TestPreMoveLineIsAddedToAlertsOnly(t *testing.T) {
 	if len(n.msgs) != 2 || strings.Join(asked, ",") != "1,3" {
 		t.Fatalf("alerts=%d asked=%v (neutral must not ask)", len(n.msgs), asked)
 	}
-	if !strings.Contains(n.msgs[0], "Before filing (as of 2026-10-28 close): 5d +6.2%\n") {
+	if !strings.Contains(n.msgs[0], "\n\nBefore this news (prices to 28 Oct close):\n• 1 week +6.2%\n") {
 		t.Errorf("pre-move line missing:\n%s", n.msgs[0])
 	}
-	if strings.Contains(n.msgs[1], "Before filing") || strings.Contains(n.msgs[1], "\n\n") {
+	if strings.Contains(n.msgs[1], "Before this news") || strings.Count(n.msgs[1], "\n\n") != 1 {
 		t.Errorf("empty pre-move must add nothing:\n%s", n.msgs[1])
+	}
+}
+
+func TestFormatMessageBacklogSaysLate(t *testing.T) {
+	r := &Runner{}
+	pub := time.Date(2026, 12, 3, 18, 12, 0, 0, announce.IST)
+	row := store.Row{A: announce.Announcement{Source: "NSE", Company: "Rbm Infracon Limited", Category: "Outcome of Board Meeting", DisseminatedAt: pub},
+		FirstSeen: pub.Add(5 * time.Hour), Backlog: true}
+	msg := r.FormatMessage(row, analyzer.Signal{Direction: "down", Confidence: 0.8, Materiality: "high", Reason: "Loss widened.", Model: "m"}, "")
+	for _, want := range []string{"🔴 DOWN · Rbm Infracon Limited (NSE)\nHigh impact · 80% confident\nOutcome of Board Meeting\nLoss widened.\n",
+		"Filed 18:12 IST · picked up 23:12 after a restart, so this alert is late"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("missing %q in:\n%s", want, msg)
+		}
 	}
 }

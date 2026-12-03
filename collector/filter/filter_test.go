@@ -15,6 +15,8 @@ func TestClassifyRealCategories(t *testing.T) {
 		{"BSE", "Company Update", "Buy back", "", Analyze},
 		// NSE RSS subjects (D-096)
 		{"NSE", "Declaration of NAV", "", "", Skip},
+		{"NSE", "Bagging/Receiving of orders/contracts  (Sub-para 4-Para B)", "", "", Analyze},
+		{"NSE", "Bagging/Receiving of orders/contracts", "", "", Analyze},
 		{"NSE", "Analyst/Investor Meet Para A-XBRL", "", "", Skip},
 		{"NSE", "Acquisition (including agreement to acquire)-XBRL", "", "", Analyze},
 		{"NSE", "Alteration Of Capital and Fund Raising-XBRL", "", "", Analyze},

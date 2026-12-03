@@ -12,32 +12,62 @@ import (
 )
 
 var statusText = map[string]string{
-	evaluator.StatusIlliquid:    "not scored: too little trading on the entry day",
-	evaluator.StatusNotTraded:   "not scored: the stock did not trade on the entry day",
-	evaluator.StatusUnsupported: "not scored: filed during market hours (intraday scoring not built yet)",
+	evaluator.StatusIlliquid:    "Too little trading on the entry day to judge.",
+	evaluator.StatusNotTraded:   "The stock did not trade on the entry day.",
+	evaluator.StatusUnsupported: "Filed during market hours; same-day scoring is not built yet.",
 }
 
-// FormatVerdict is the reply under an alert once its outcome is final.
+var dirIcon = map[string]string{"UP": "🟢 UP", "DOWN": "🔴 DOWN", "NEUTRAL": "⚪ NEUTRAL"}
+
+func icon(dir string) string {
+	if s := dirIcon[strings.ToUpper(dir)]; s != "" {
+		return s
+	}
+	return dir
+}
+
+func shortDate(d string) string {
+	if t, err := time.Parse("2006-01-02", d); err == nil {
+		return t.Format("02 Jan")
+	}
+	return d
+}
+
+// FormatVerdict is the reply under an alert once its outcome is final (layout D-097): right or wrong first,
+// then what we said against what happened, then the paper trade.
 func FormatVerdict(v store.VerdictRow) string {
 	var b strings.Builder
+	said := fmt.Sprintf("We said %s (%.0f%% confident).", strings.ToUpper(v.Direction), 100*v.Confidence)
 	if v.Status != evaluator.StatusOK {
 		why := statusText[v.Status]
 		if why == "" {
-			why = "not scored: " + v.Status
+			why = "Not scored: " + v.Status + "."
 		}
-		fmt.Fprintf(&b, "● %s (%s): %s\n", v.Company, v.Source, why)
-		fmt.Fprintf(&b, "Signal was %s %.2f.", v.Direction, v.Confidence)
+		fmt.Fprintf(&b, "⚪ NOT SCORED · %s (%s)\n%s %s", v.Company, v.Source, said, why)
 		return b.String()
 	}
-	mark := "✗ MISS"
+	mark := "❌ WRONG"
 	if v.Hit {
-		mark = "✓ HIT"
+		mark = "✅ RIGHT"
 	}
-	fmt.Fprintf(&b, "%s  %s (%s)\n", mark, v.Company, v.Source)
-	fmt.Fprintf(&b, "Signal %s %.2f · actual %s on %s: %+.2f%% vs Nifty 50\n", v.Direction, v.Confidence, v.Label, v.EntryDate, v.ExcessTotalPct)
-	fmt.Fprintf(&b, "Gap at open %+.2f%%, open to close %+.2f%%", v.GapPct, v.OpenToClosePct)
+	fmt.Fprintf(&b, "%s · %s (%s)\n", mark, v.Company, v.Source)
+	var moved string
+	switch strings.ToUpper(v.Label) {
+	case "UP":
+		moved = fmt.Sprintf("beat Nifty 50 by %.1f%%", v.ExcessTotalPct)
+	case "DOWN":
+		moved = fmt.Sprintf("trailed Nifty 50 by %.1f%%", -v.ExcessTotalPct)
+	default:
+		moved = fmt.Sprintf("moved in line with Nifty 50 (%+.1f%%)", v.ExcessTotalPct)
+	}
+	fmt.Fprintf(&b, "%s On %s it %s → %s\n", said, shortDate(v.EntryDate), moved, icon(v.Label))
+	fmt.Fprintf(&b, "Opened %+.1f%%, then %+.1f%% from open to close", v.GapPct, v.OpenToClosePct)
 	if v.ExitReason != "" && v.ExitReason != "no_trade" {
-		fmt.Fprintf(&b, "\nSimulated trade: %s, %+.2f%% after costs", v.ExitReason, v.TradePct)
+		how := map[string]string{"target": "hit its profit target", "stop": "hit its stop-loss", "close": "held to the close"}[v.ExitReason]
+		if how == "" {
+			how = v.ExitReason
+		}
+		fmt.Fprintf(&b, "\nPaper trade: %s → %+.1f%% after costs", how, v.TradePct)
 	}
 	return b.String()
 }
@@ -60,7 +90,7 @@ func pct(hits, n int) string {
 	return fmt.Sprintf("%.0f%%", 100*float64(hits)/float64(n))
 }
 
-// FormatDigest builds the daily summary message.
+// FormatDigest builds the daily summary message (layout D-097).
 func FormatDigest(d Digest) string {
 	limit := d.MaxAlertsShown
 	if limit <= 0 {
@@ -68,38 +98,64 @@ func FormatDigest(d Digest) string {
 	}
 	var b strings.Builder
 	ist := time.FixedZone("IST", 5*3600+30*60)
-	fmt.Fprintf(&b, "Daily digest %s · %s\n", d.Day.In(ist).Format("Mon 02 Jan 2006"), d.Model)
-
+	fmt.Fprintf(&b, "📊 Daily digest · %s\n\n", d.Day.In(ist).Format("Mon 02 Jan 2006"))
 	dirs := map[string]int{}
 	var alerts []store.DigestSignal
 	for _, s := range d.Signals {
-		dirs[s.Direction]++
+		dirs[strings.ToUpper(s.Direction)]++
 		if s.Alerted {
 			alerts = append(alerts, s)
 		}
 	}
-	fmt.Fprintf(&b, "Signals in 24 h: %d (UP %d, DOWN %d, NEUTRAL %d), alerts %d\n",
+	fmt.Fprintf(&b, "Last 24 h: %d signals (🟢 %d · 🔴 %d · ⚪ %d), %d alerts\n",
 		len(d.Signals), dirs["UP"], dirs["DOWN"], dirs["NEUTRAL"], len(alerts))
 	for i, s := range alerts {
 		if i == limit {
-			fmt.Fprintf(&b, "  ... and %d more\n", len(alerts)-limit)
+			fmt.Fprintf(&b, "  … and %d more\n", len(alerts)-limit)
 			break
 		}
-		fmt.Fprintf(&b, "  %s %s (%s) %.2f %s\n", s.Direction, s.Company, s.Source, s.Confidence, s.Materiality)
+		fmt.Fprintf(&b, "  %s %s (%s) %.0f%% · %s\n", icon(s.Direction), s.Company, s.Source, 100*s.Confidence, s.Materiality)
 	}
-	fmt.Fprintf(&b, "Scored in 24 h: %d, direction hit %s\n", d.ScoredN, pct(d.ScoredHits, d.ScoredN))
+	fmt.Fprintf(&b, "Scored in 24 h: %d, called right %s\n", d.ScoredN, pct(d.ScoredHits, d.ScoredN))
 
-	if len(d.Card.Groups) > 0 {
+	b.WriteString("\nTrack record (all time)\n")
+	if len(d.Card.Groups) == 0 || d.Card.Groups[0].N == 0 {
+		b.WriteString("  nothing scored yet\n")
+	} else {
 		g := d.Card.Groups[0]
-		fmt.Fprintf(&b, "All-time headline: n=%d, model %s vs always-UP %s, profit-up %s\n",
-			g.N, pct(g.Hits, g.N), pct(g.Labels["UP"], g.N), pct(g.ProfitHits, g.N))
-		for _, g := range d.Card.Groups[1:3] {
-			fmt.Fprintf(&b, "  %s: n=%d, model %s vs always-UP %s\n", g.Name, g.N, pct(g.Hits, g.N), pct(g.Labels["UP"], g.N))
+		fmt.Fprintf(&b, "  Called right: %s of %d (guessing \"always UP\" would get %s)\n", pct(g.Hits, g.N), g.N, pct(g.Labels["UP"], g.N))
+		var trades, wins int
+		var sum float64
+		var per []string
+		for _, l := range g.ByDir {
+			if l.Trades == 0 {
+				continue
+			}
+			trades += l.Trades
+			wins += l.Wins
+			sum += l.SumTradePct
+			per = append(per, fmt.Sprintf("%s %d, won %s, avg %+.1f%%", icon(l.Direction), l.Trades, pct(l.Wins, l.Trades), l.AvgTradePct()))
+		}
+		if trades > 0 {
+			fmt.Fprintf(&b, "  Paper trades: %d, won %s, avg %+.1f%% after costs\n", trades, pct(wins, trades), sum/float64(trades))
+			fmt.Fprintf(&b, "    %s\n", strings.Join(per, " · "))
+		} else {
+			b.WriteString("  Paper trades: none yet (only UP/DOWN signals trade)\n")
+		}
+		for _, sg := range d.Card.Groups[1:3] {
+			fmt.Fprintf(&b, "  %s: right %s of %d\n", capFirst(sg.Name), pct(sg.Hits, sg.N), sg.N)
 		}
 		if g.N < 100 {
-			b.WriteString("Fewer than 100 scored signals: anecdotes, not evidence.\n")
+			b.WriteString("  Under 100 scored: anecdotes, not evidence.\n")
 		}
 	}
-	b.WriteString("Experimental, not investment advice.")
+	fmt.Fprintf(&b, "\n%s · experimental, not investment advice.", d.Model)
 	return b.String()
+}
+
+func capFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

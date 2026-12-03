@@ -274,31 +274,50 @@ func (r *Runner) shouldAlert(s analyzer.Signal) bool {
 		s.Confidence >= r.Cfg.MinConfidence
 }
 
-// FormatMessage builds the alert text. Times are IST, as published by the exchanges. preMove is the
-// optional "already moved?" line (D-084).
+// FormatMessage builds the alert text (layout D-097: verdict first, then why, then context). Times are
+// IST, as published by the exchanges. preMove is the optional "before this news" block (D-084), already
+// formatted as lines.
 func (r *Runner) FormatMessage(row store.Row, s analyzer.Signal, preMove string) string {
 	a := row.A
-	head := map[string]string{"up": "▲ UP", "down": "▼ DOWN", "neutral": "● NEUTRAL"}[s.Direction]
+	head := map[string]string{"up": "🟢 UP", "down": "🔴 DOWN", "neutral": "⚪ NEUTRAL"}[s.Direction]
+	if head == "" {
+		head = strings.ToUpper(s.Direction)
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s (%s)\n", head, a.Company, a.Source)
+	fmt.Fprintf(&b, "%s · %s (%s)\n", head, a.Company, a.Source)
+	fmt.Fprintf(&b, "%s impact · %.0f%% confident\n", capitalize(s.Materiality), 100*s.Confidence)
 	if c := strings.Trim(strings.TrimSpace(a.Category+" / "+a.Subcategory), "/ "); c != "" {
 		fmt.Fprintf(&b, "%s\n", c)
 	}
-	fmt.Fprintf(&b, "Published %s IST", a.DisseminatedAt.In(announce.IST).Format("15:04:05"))
-	if !row.Backlog && !row.FirstSeen.IsZero() {
-		fmt.Fprintf(&b, ", detected %ds later", int(row.FirstSeen.Sub(a.DisseminatedAt).Seconds()))
-	}
-	fmt.Fprintf(&b, "\nConfidence %.2f · materiality %s · %s\n%s\n", s.Confidence, s.Materiality, s.Model, s.Reason)
+	fmt.Fprintf(&b, "%s\n", s.Reason)
 	if preMove != "" {
-		fmt.Fprintf(&b, "%s\n", preMove)
+		fmt.Fprintf(&b, "\n%s\n", preMove)
 	}
+	pub := a.DisseminatedAt.In(announce.IST)
+	fmt.Fprintf(&b, "\nFiled %s IST", pub.Format("15:04"))
+	switch {
+	case row.FirstSeen.IsZero():
+	case row.Backlog:
+		seen := row.FirstSeen.In(announce.IST)
+		fmt.Fprintf(&b, " · picked up %s after a restart, so this alert is late", seen.Format("15:04"))
+	default:
+		fmt.Fprintf(&b, " · seen %ds later", int(row.FirstSeen.Sub(a.DisseminatedAt).Seconds()))
+	}
+	b.WriteString("\n")
 	if r.Link != nil {
 		if u := r.Link(a); u != "" {
 			fmt.Fprintf(&b, "%s\n", u)
 		}
 	}
-	b.WriteString("Experimental signal, not investment advice.")
+	fmt.Fprintf(&b, "%s · experimental, not investment advice.", s.Model)
 	return b.String()
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return "Unknown"
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func truncate(s string, n int) string {

@@ -67,3 +67,20 @@ func TestPreMoveSummary(t *testing.T) {
 		t.Fatalf("short summary %q", got)
 	}
 }
+
+func TestPlain(t *testing.T) {
+	f := PreMove{Return1D: 0.8, Return5D: 6.2, Return20D: 11, Distance20DHigh: -1.5, Distance20DLow: 9.8, Volatility20D: 2.1,
+		HasReturn1D: true, HasReturn5D: true, HasReturn20D: true, HasDistance20DHigh: true, HasDistance20DLow: true, HasVolatility20D: true}
+	got := strings.Join(f.Plain(), "\n")
+	want := "1 day +0.8% · 1 week +6.2% · 1 month +11.0%\n1.5% below its 1-month high\nNormal daily swing ±2.1%"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	low := PreMove{Distance20DHigh: -12, Distance20DLow: 0.01, HasDistance20DHigh: true, HasDistance20DLow: true}
+	if got := low.Plain(); len(got) != 1 || got[0] != "At its 1-month low" {
+		t.Fatalf("near low: %q", got)
+	}
+	if (PreMove{}).Plain() != nil {
+		t.Fatal("empty features must give nil")
+	}
+}

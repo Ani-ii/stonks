@@ -50,7 +50,10 @@ var analyze = []string{
 }
 
 // seen in live data and clearly material:
-var analyzeMore = []string{"commencement of commercial production", "issue of securities"}
+var analyzeMore = []string{"commencement of commercial production", "issue of securities",
+	// NSE order wins (D-097); whether the order is big enough is the model's materiality call.
+	"bagging/receiving of orders", "receiving of orders",
+}
 
 var skip = []string{
 	"analyst / investor meet", "analysts/institutional investor meet", "newspaper publication",

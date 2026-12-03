@@ -17,6 +17,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -171,9 +172,13 @@ func preMoveLine(ctx context.Context, ev *store.Eval, a announce.Announcement) s
 		return ""
 	}
 	f, asOf := evaluator.PreMoveAt(bars, pub)
-	sum := f.Summary()
-	if asOf == "" || sum == "" {
-		return "Before filing: no price history yet"
+	lines := f.Plain()
+	if asOf == "" || len(lines) == 0 {
+		return "Before this news: no price history yet"
 	}
-	return fmt.Sprintf("Before filing (as of %s close): %s", asOf, sum)
+	day := asOf
+	if t, err := time.Parse("2006-01-02", asOf); err == nil {
+		day = t.Format("02 Jan")
+	}
+	return fmt.Sprintf("Before this news (prices to %s close):\n• %s", day, strings.Join(lines, "\n• "))
 }
