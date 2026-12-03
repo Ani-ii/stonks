@@ -3,10 +3,11 @@
 //	go run ./cmd/status -db ~/spike/collector.db
 //
 // It opens the database read-only, so it is safe at any time. Exit code 1 when the collector is stale
-// (no new row for -stale during weekday busy hours), so it can drive an alert later.
+// (no new row for -stale during weekday busy hours) or one exchange is (no new row from it for
+// -source-stale, D-094).
 //
-// With -alert print|telegram it prints nothing else and sends one message per STALE episode and per
-// collector gap, remembering what it sent in -state (D-092). Run by stonks-status.timer every 10 minutes;
+// With -alert print|telegram it prints nothing else and sends one message per STALE episode (collector
+// or single exchange) and per collector gap, remembering what it sent in -state (D-092). Run by stonks-status.timer every 10 minutes;
 // Telegram needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (source ~/.stonks.env).
 package main
 
@@ -18,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"time"
 
@@ -32,6 +34,7 @@ func main() {
 	lookback := flag.Duration("lookback", 14*24*time.Hour, "how far back to look for collector gaps")
 	minGap := flag.Duration("min-gap", 30*time.Minute, "a silence this long inside weekday 09:00-21:00 IST counts as a gap")
 	stale := flag.Duration("stale", 15*time.Minute, "busy-hours silence after which the collector counts as stale (exit code 1)")
+	sourceStale := flag.Duration("source-stale", time.Hour, "busy-hours silence of ONE exchange after which it counts as stale (D-094)")
 	alertMode := flag.String("alert", "off", "off (print the report), print or telegram (send STALE/gap alerts only)")
 	statePath := flag.String("state", os.ExpandEnv("$HOME/spike/status-alert.json"), "with -alert: file that remembers what was already sent")
 	recent := flag.Duration("recent", 6*time.Hour, "with -alert: report a closed gap only if it ended this recently")
@@ -55,7 +58,7 @@ func main() {
 		os.Exit(2)
 	}
 	if *alertMode != "off" {
-		if err := sendAlerts(r, *alertMode, *statePath, *stale, *recent); err != nil {
+		if err := sendAlerts(r, *alertMode, *statePath, *stale, *sourceStale, *recent); err != nil {
 			fmt.Fprintf(os.Stderr, "alert: %v\n", err)
 			os.Exit(2)
 		}
@@ -65,16 +68,29 @@ func main() {
 
 	fmt.Printf("=== stonks status, %s IST ===\n", ist(now))
 	isStale := r.Stale(*stale)
+	var staleSrc []string
+	for _, src := range health.Sources {
+		if r.SourceStale(src, *sourceStale) {
+			staleSrc = append(staleSrc, src)
+		}
+	}
 	state := "OK"
-	if isStale {
+	switch {
+	case isStale:
 		state = "STALE (no new rows during busy hours; is stonks-collector running?)"
+	case len(staleSrc) > 0:
+		state = "DEGRADED (" + strings.Join(staleSrc, ", ") + " silent; check collector.log for 403s)"
 	}
 	fmt.Printf("\nCollector: %s\n", state)
-	for _, src := range []string{"NSE", "BSE"} {
+	for _, src := range health.Sources {
+		mark := ""
+		if r.SourceStale(src, *sourceStale) {
+			mark = "  <- STALE"
+		}
 		if t, ok := r.LastSeen[src]; ok {
-			fmt.Printf("  %s last row %s IST (%s ago), %d rows in 24h\n", src, ist(t), health.Ago(now.Sub(t)), r.Rows24h[src])
+			fmt.Printf("  %s last row %s IST (%s ago), %d rows in 24h%s\n", src, ist(t), health.Ago(now.Sub(t)), r.Rows24h[src], mark)
 		} else {
-			fmt.Printf("  %s no rows yet\n", src)
+			fmt.Printf("  %s no rows yet%s\n", src, mark)
 		}
 	}
 	fmt.Printf("  Gaps (>= %s of weekday 09:00-21:00 IST silence) in the last %d days: %d\n", health.Ago(*minGap), int(lookback.Hours()/24), len(r.Gaps))
@@ -113,7 +129,7 @@ func main() {
 			fmt.Printf("  newest price files: %s\n", strings.Join(p, ", "))
 		}
 	}
-	if isStale {
+	if isStale || len(staleSrc) > 0 {
 		os.Exit(1)
 	}
 }
@@ -135,7 +151,7 @@ func counts(m map[string]int) string {
 
 // sendAlerts sends what health.Alerts decides and saves the state only after every message went out, so
 // a failed send is retried by the next run.
-func sendAlerts(r health.Report, mode, statePath string, stale, recent time.Duration) error {
+func sendAlerts(r health.Report, mode, statePath string, stale, sourceStale, recent time.Duration) error {
 	var out interface {
 		Send(ctx context.Context, text string) (int64, error)
 	}
@@ -159,14 +175,14 @@ func sendAlerts(r health.Report, mode, statePath string, stale, recent time.Dura
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	msgs, next := health.Alerts(r, st, stale, recent)
+	msgs, next := health.Alerts(r, st, stale, sourceStale, recent)
 	for _, m := range msgs {
 		if _, err := out.Send(context.Background(), m); err != nil {
 			return err
 		}
 		fmt.Printf("%s sent: %s\n", time.Now().In(health.IST).Format("2006-01-02 15:04"), m)
 	}
-	if next == st {
+	if reflect.DeepEqual(next, st) {
 		return nil
 	}
 	b, _ := json.Marshal(next)

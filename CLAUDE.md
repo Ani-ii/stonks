@@ -23,7 +23,7 @@ The full project history and decisions are in `DECISIONS.md`, which is the singl
   - After changing collector code: `go build -o ~/spike/bin/collector ./cmd/collector && systemctl --user restart stonks-collector`
   - Never start a second collector by hand (e.g. in tmux) while the service runs.
 - Install or enable everything: `bash ~/spike/deploy/install.sh`. To only rebuild binaries and restart services: `install.sh build`. Unit files are in `deploy/` (D-086).
-- Health: `~/spike/bin/status -db ~/spike/collector.db`. It's read-only, and its exit code is 1 when the collector is stale.
+- Health: `~/spike/bin/status -db ~/spike/collector.db`. It's read-only, and its exit code is 1 when the collector or one exchange is stale (D-094).
 - API: `~/spike/bin/api -db ~/spike/collector.db`, then `curl 127.0.0.1:8080/v1/signals?limit=5`. Read-only, localhost only.
 - Evaluator on a copy: `go run ./cmd/evaluate -db ~/spike/<copy>.db -fetch=false -redo -model gemini:gemini-3.5-flash-lite`
 - The Go setting `CGO_ENABLED=0` is on. Everything is pure Go and uses the modernc SQLite driver.

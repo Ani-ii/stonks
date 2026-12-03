@@ -238,6 +238,20 @@ func (r Report) Stale(maxAge time.Duration) bool {
 	return BusyOverlap(newest, r.Now) >= maxAge
 }
 
+// Sources are the exchanges the collector polls; each one is checked on its own (D-094).
+var Sources = []string{"NSE", "BSE"}
+
+// SourceStale reports whether one exchange has been silent for maxAge of busy hours (or has no rows at
+// all). It catches one feed failing while the other still delivers, e.g. NSE answering 403 since 1 Dec
+// while BSE kept working, which Stale alone cannot see.
+func (r Report) SourceStale(src string, maxAge time.Duration) bool {
+	t, ok := r.LastSeen[src]
+	if !ok {
+		return true
+	}
+	return BusyOverlap(t, r.Now) >= maxAge
+}
+
 // Sorted returns map keys in order, for stable printing.
 func Sorted(m map[string]int) []string {
 	keys := make([]string, 0, len(m))
