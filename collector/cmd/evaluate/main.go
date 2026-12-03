@@ -164,8 +164,10 @@ func main() {
 		if dst == nil {
 			dst = notify.Printer{W: os.Stdout}
 		}
-		if _, err := dst.Send(ctx, text); err != nil {
+		if id, err := dst.Send(ctx, text); err != nil {
 			log.Printf("ERROR sending digest: %v", err)
+		} else {
+			log.Printf("digest sent (%d signals, message id %d)", len(sigs), id)
 		}
 	}
 }
