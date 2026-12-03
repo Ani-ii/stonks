@@ -117,7 +117,7 @@ func (e *Eval) EnsureSchema(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return ensureAlertColumns(ctx, e.db)
 }
 
 func (e *Eval) HasDay(ctx context.Context, src, date string) (bool, error) {
@@ -304,7 +304,8 @@ func (e *Eval) ScoredRows(ctx context.Context, model string) ([]evaluator.Scored
 // VerdictRow is an alert whose signal now has a final outcome and whose verdict was not sent yet (D-089).
 type VerdictRow struct {
 	SignalID       int64
-	MessageID      int64 // alert's message id (0 = it was only printed)
+	MessageID      int64  // alert's message id (0 = it was only printed)
+	ChatID         string // chat the alert went to ('' = main chat, D-098)
 	Company        string
 	Source         string
 	Direction      string // UP, DOWN, NEUTRAL
@@ -324,12 +325,18 @@ type VerdictRow struct {
 // PendingVerdicts lists alerts whose outcome is final (anything but NO_PRICES, which is retried) and
 // whose verdict has not been sent, oldest alert first.
 func (e *Eval) PendingVerdicts(ctx context.Context, model string) ([]VerdictRow, error) {
-	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, al.message_id, COALESCE(a.company,''), a.source, UPPER(s.direction), s.confidence,
+	return e.pendingAlerts(ctx, `al.message_id, al.chat_id`, `al.verdict_ms IS NULL`, `al.sent_ms, al.signal_id`, model)
+}
+
+// pendingAlerts lists alerted signals with a final outcome that match where; msgCols picks which message
+// (alert or paper-trade entry) and chat the reply goes under.
+func (e *Eval) pendingAlerts(ctx context.Context, msgCols, where, order, model string) ([]VerdictRow, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, `+msgCols+`, COALESCE(a.company,''), a.source, UPPER(s.direction), s.confidence,
  o.status, o.bucket, o.entry_date, o.label, o.hit, o.gap_pct, o.open_close_pct, o.excess_total_pct, o.exit_reason, o.trade_pct
  FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN announcements a ON a.id = s.announcement_id
  JOIN outcomes o ON o.signal_id = s.id
- WHERE al.verdict_ms IS NULL AND o.status <> 'NO_PRICES' AND (? = '' OR s.model = ?)
- ORDER BY al.sent_ms, al.signal_id`, model, model)
+ WHERE `+where+` AND o.status <> 'NO_PRICES' AND (? = '' OR s.model = ?)
+ ORDER BY `+order, model, model)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +345,7 @@ func (e *Eval) PendingVerdicts(ctx context.Context, model string) ([]VerdictRow,
 	for rows.Next() {
 		var v VerdictRow
 		var hit int
-		if err := rows.Scan(&v.SignalID, &v.MessageID, &v.Company, &v.Source, &v.Direction, &v.Confidence, &v.Status, &v.Bucket,
+		if err := rows.Scan(&v.SignalID, &v.MessageID, &v.ChatID, &v.Company, &v.Source, &v.Direction, &v.Confidence, &v.Status, &v.Bucket,
 			&v.EntryDate, &v.Label, &hit, &v.GapPct, &v.OpenToClosePct, &v.ExcessTotalPct, &v.ExitReason, &v.TradePct); err != nil {
 			return nil, err
 		}

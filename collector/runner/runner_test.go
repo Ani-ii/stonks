@@ -20,15 +20,17 @@ import (
 // ---- in-memory store with the same semantics as store.SQLite ----
 
 type fakeStore struct {
-	rows    []store.Row
-	triage  map[int64][2]string
-	signals []store.SignalRecord
-	sigID   []int64
+	rows     []store.Row
+	triage   map[int64][2]string
+	signals  []store.SignalRecord
+	sigID    []int64
 	notified map[int64]bool
+	chats    map[int64]string // signal -> chat of its alert
+	trades   map[int64]string // signal -> chat of its paper-trade entry
 }
 
 func newFake() *fakeStore {
-	return &fakeStore{triage: map[int64][2]string{}, notified: map[int64]bool{}}
+	return &fakeStore{triage: map[int64][2]string{}, notified: map[int64]bool{}, chats: map[int64]string{}, trades: map[int64]string{}}
 }
 
 func (f *fakeStore) add(a announce.Announcement) int64 {
@@ -99,8 +101,13 @@ func (f *fakeStore) CountSignalsSince(_ context.Context, since int64, model stri
 	}
 	return n, nil
 }
-func (f *fakeStore) MarkNotified(_ context.Context, id, _ int64, _ time.Time) error {
+func (f *fakeStore) MarkNotified(_ context.Context, id, _ int64, chat string, _ time.Time) error {
 	f.notified[id] = true
+	f.chats[id] = chat
+	return nil
+}
+func (f *fakeStore) MarkTradeOpened(_ context.Context, id, _ int64, chat string, _ time.Time) error {
+	f.trades[id] = chat
 	return nil
 }
 
@@ -122,16 +129,26 @@ func sig(dir string, conf float64, mat string) analyzer.Signal {
 }
 
 type fakeNotifier struct {
-	msgs []string
-	err  error
+	msgs     []string
+	trades   []string
+	tradesOn bool // a trades chat is configured
+	err      error
 }
 
-func (n *fakeNotifier) Send(_ context.Context, t string) (int64, error) {
+func (n *fakeNotifier) Alert(_ context.Context, dir, t string) (int64, string, error) {
 	if n.err != nil {
-		return 0, n.err
+		return 0, "", n.err
 	}
 	n.msgs = append(n.msgs, t)
-	return 1, nil
+	return 1, "chat-" + dir, nil
+}
+
+func (n *fakeNotifier) Trade(_ context.Context, t string) (int64, string, bool, error) {
+	if !n.tradesOn {
+		return 0, "", false, nil
+	}
+	n.trades = append(n.trades, t)
+	return 2, "chat-trades", true, nil
 }
 
 var t0 = time.Date(2026, 10, 29, 20, 0, 0, 0, announce.IST)
@@ -176,11 +193,11 @@ func TestStepTriagesEverythingAndAnalysesOnlyAnalyzeClass(t *testing.T) {
 
 func TestAlertRules(t *testing.T) {
 	answers := map[string]analyzer.Signal{
-		"1": sig("up", 0.8, "high"),     // alert
+		"1": sig("up", 0.8, "high"),      // alert
 		"2": sig("neutral", 0.9, "high"), // neutral never alerts
-		"3": sig("up", 0.9, "low"),      // materiality too low
-		"4": sig("down", 0.4, "medium"), // confidence too low
-		"5": sig("down", 0.6, "medium"), // alert
+		"3": sig("up", 0.9, "low"),       // materiality too low
+		"4": sig("down", 0.4, "medium"),  // confidence too low
+		"5": sig("down", 0.6, "medium"),  // alert
 	}
 	m := &fakeModel{answer: func(in analyzer.Input) (analyzer.Signal, error) { return answers[in.Filing.SourceID], nil }}
 	r, f, _ := setup(m)
@@ -294,7 +311,9 @@ func TestAttachmentFailures(t *testing.T) {
 	m2 := ok("up")
 	r2, f2, _ := setup(m2)
 	f2.add(filing("BSE", "9", "Net Ltd", "Result", "Financial Results", 0))
-	r2.Text = func(context.Context, announce.Announcement) (string, error) { return "", errors.New("attachment http 503") }
+	r2.Text = func(context.Context, announce.Announcement) (string, error) {
+		return "", errors.New("attachment http 503")
+	}
 	r2.Step(context.Background())
 	r2.Step(context.Background())
 	if m2.calls != 0 {
@@ -385,5 +404,54 @@ func TestFormatMessageBacklogSaysLate(t *testing.T) {
 		if !strings.Contains(msg, want) {
 			t.Errorf("missing %q in:\n%s", want, msg)
 		}
+	}
+}
+
+// D-098: alerts carry the chat of their direction; paper trades only when a trades chat exists and never
+// for filings in market hours.
+func TestAlertRoutingAndPaperTrades(t *testing.T) {
+	answers := map[string]analyzer.Signal{"1": sig("up", 0.8, "high"), "2": sig("down", 0.8, "high"), "3": sig("up", 0.8, "high")}
+	m := &fakeModel{answer: func(in analyzer.Input) (analyzer.Signal, error) { return answers[in.Filing.SourceID], nil }}
+	r, f, _ := setup(m)
+	n := &fakeNotifier{tradesOn: true}
+	r.N = n
+	r.Cfg.EventWindow = time.Minute
+	r.Cfg.Since = 48 * time.Hour
+	f.add(filing("BSE", "1", "Up Ltd", "Result", "Financial Results", 0))                // 20:00 IST, after close
+	f.add(filing("BSE", "2", "Down Ltd", "Result", "Financial Results", 20*time.Minute)) // 20:20 IST
+	f.add(filing("BSE", "3", "Midday Ltd", "Result", "Financial Results", -8*time.Hour)) // 12:00 IST, market hours
+	r.Step(context.Background())
+	if len(n.msgs) != 3 {
+		t.Fatalf("alerts=%d, want 3", len(n.msgs))
+	}
+	byCompany := map[string]int64{}
+	for i, s := range f.signals {
+		byCompany[f.rows[s.AnnouncementID-1].A.Company] = f.sigID[i]
+	}
+	if c := f.chats[byCompany["Up Ltd"]]; c != "chat-up" {
+		t.Errorf("UP alert chat = %q", c)
+	}
+	if c := f.chats[byCompany["Down Ltd"]]; c != "chat-down" {
+		t.Errorf("DOWN alert chat = %q", c)
+	}
+	if len(n.trades) != 2 || len(f.trades) != 2 {
+		t.Fatalf("paper trades sent=%d stored=%d, want 2 (none in market hours):\n%v", len(n.trades), len(f.trades), n.trades)
+	}
+	if _, ok := f.trades[byCompany["Midday Ltd"]]; ok {
+		t.Error("market-hours filing got a paper trade")
+	}
+	joined := strings.Join(n.trades, "\n")
+	if !strings.Contains(joined, "📝 PAPER TRADE · BUY Up Ltd (BSE)") || !strings.Contains(joined, "SHORT Down Ltd") ||
+		!strings.Contains(joined, "Target −2.5% · Stop-loss +1.5%") {
+		t.Errorf("paper-trade text wrong:\n%s", joined)
+	}
+
+	n2 := &fakeNotifier{} // no trades chat: alerts only
+	r2, f2, _ := setup(&fakeModel{answer: func(analyzer.Input) (analyzer.Signal, error) { return sig("up", 0.8, "high"), nil }})
+	r2.N = n2
+	f2.add(filing("BSE", "1", "Up Ltd", "Result", "Financial Results", 0))
+	r2.Step(context.Background())
+	if len(n2.msgs) != 1 || len(f2.trades) != 0 {
+		t.Errorf("without a trades chat: alerts=%d trades=%d", len(n2.msgs), len(f2.trades))
 	}
 }

@@ -1,0 +1,75 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"time"
+)
+
+// alertColumns are added to the alerts table after it was first created (D-098): which chat each alert
+// went to, so its verdict is threaded in the same chat, and the paper-trade messages in the trades chat.
+// An empty chat_id means the main chat (every alert sent before D-098).
+var alertColumns = []struct{ name, def string }{
+	{"chat_id", "TEXT NOT NULL DEFAULT ''"},
+	{"trade_chat_id", "TEXT NOT NULL DEFAULT ''"},
+	{"trade_message_id", "INTEGER NOT NULL DEFAULT 0"}, // 0 = only printed
+	{"trade_ms", "INTEGER"},                            // when the paper-trade entry message was sent; NULL = none
+	{"trade_result_ms", "INTEGER"},
+	{"trade_result_message_id", "INTEGER"},
+}
+
+// ensureAlertColumns adds the D-098 columns to an existing alerts table. Safe to run on every start.
+func ensureAlertColumns(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `PRAGMA table_info(alerts)`)
+	if err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var def sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &def, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		have[name] = true
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, c := range alertColumns {
+		if have[c.name] {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, `ALTER TABLE alerts ADD COLUMN `+c.name+` `+c.def); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MarkTradeOpened records the paper-trade entry message of an alerted signal (D-098), so its result can
+// later be sent as a reply to it. Call after MarkNotified.
+func (s *SQLite) MarkTradeOpened(ctx context.Context, signalID, messageID int64, chatID string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE alerts SET trade_message_id = ?, trade_chat_id = ?, trade_ms = ? WHERE signal_id = ?`,
+		messageID, chatID, now.UnixMilli(), signalID)
+	return err
+}
+
+// PendingTradeResults lists paper trades whose outcome is final (anything but NO_PRICES, which is retried)
+// and whose result has not been sent, oldest first (D-098). MessageID and ChatID are those of the entry
+// message, so the result is threaded under it.
+func (e *Eval) PendingTradeResults(ctx context.Context, model string) ([]VerdictRow, error) {
+	return e.pendingAlerts(ctx, `al.trade_message_id, al.trade_chat_id`,
+		`al.trade_ms IS NOT NULL AND al.trade_result_ms IS NULL`, `al.trade_ms, al.signal_id`, model)
+}
+
+// MarkTradeResult records that the paper-trade result was sent.
+func (e *Eval) MarkTradeResult(ctx context.Context, signalID, messageID int64, now time.Time) error {
+	_, err := e.db.ExecContext(ctx, `UPDATE alerts SET trade_result_ms = ?, trade_result_message_id = ? WHERE signal_id = ?`,
+		now.UnixMilli(), messageID, signalID)
+	return err
+}

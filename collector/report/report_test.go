@@ -67,3 +67,16 @@ func TestFormatDigest(t *testing.T) {
 	empty := FormatDigest(Digest{Day: d.Day, Model: "m", Card: evaluator.BuildCard(nil)})
 	has(t, empty, "Last 24 h: 0 signals", "Scored in 24 h: 0, called right n/a", "nothing scored yet")
 }
+
+func TestPaperTradeMessages(t *testing.T) {
+	filed := time.Date(2026, 12, 3, 18, 12, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	in := FormatTradeEntry("Acme Ltd", "NSE", "down", filed, evaluator.DefaultConfig())
+	has(t, in, "📝 PAPER TRADE · SHORT Acme Ltd (NSE)\nEnter at the next market open (filed 03 Dec 18:12 IST)\n",
+		"Target −2.5% · Stop-loss +1.5% · otherwise exit at that day's close\n", "Costs 0.3% round trip.")
+	won := FormatTradeResult(store.VerdictRow{Company: "Acme Ltd", Source: "NSE", Direction: "UP", Status: "OK", EntryDate: "2026-12-04", ExitReason: "target", TradePct: 2.2})
+	has(t, won, "✅ WIN · BUY Acme Ltd (NSE)\nBUY on 04 Dec: hit the profit target → +2.2% after costs")
+	lost := FormatTradeResult(store.VerdictRow{Company: "B", Source: "BSE", Direction: "DOWN", Status: "OK", EntryDate: "2026-12-04", ExitReason: "close", TradePct: -0.9})
+	has(t, lost, "❌ LOSS · SHORT B (BSE)", "held to the close → -0.9% after costs")
+	none := FormatTradeResult(store.VerdictRow{Company: "C", Source: "NSE", Direction: "UP", Status: "ILLIQUID"})
+	has(t, none, "⚪ NOT TRADED · BUY C (NSE)\nToo little trading")
+}

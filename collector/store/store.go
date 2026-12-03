@@ -20,8 +20,10 @@ type SQLite struct{ db *sql.DB }
 func New(db *sql.DB) *SQLite { return &SQLite{db: db} }
 
 func (s *SQLite) Migrate(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, schema)
-	return err
+	if _, err := s.db.ExecContext(ctx, schema); err != nil {
+		return err
+	}
+	return ensureAlertColumns(ctx, s.db)
 }
 
 // Seen returns which of the given source IDs are already stored.

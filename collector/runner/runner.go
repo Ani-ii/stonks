@@ -14,8 +14,10 @@ import (
 	"stonks/analyzer"
 	"stonks/announce"
 	"stonks/attach"
+	"stonks/evaluator"
 	"stonks/filter"
 	"stonks/match"
+	"stonks/report"
 	"stonks/store"
 )
 
@@ -26,11 +28,16 @@ type Store interface {
 	RecentSignals(ctx context.Context, sinceMs int64) ([]store.SignalRef, error)
 	SaveSignal(ctx context.Context, rec store.SignalRecord) (int64, error)
 	CountSignalsSince(ctx context.Context, sinceMs int64, model string) (int, error)
-	MarkNotified(ctx context.Context, signalID, messageID int64, now time.Time) error
+	MarkNotified(ctx context.Context, signalID, messageID int64, chatID string, now time.Time) error
+	MarkTradeOpened(ctx context.Context, signalID, messageID int64, chatID string, now time.Time) error
 }
 
+// Notifier routes messages to chats (notify.Router, D-098).
 type Notifier interface {
-	Send(ctx context.Context, text string) (int64, error)
+	// Alert sends an alert to the chat for its direction; chatID is stored so the verdict follows it.
+	Alert(ctx context.Context, direction, text string) (msgID int64, chatID string, err error)
+	// Trade sends a paper-trade message; ok is false when no trades chat is configured.
+	Trade(ctx context.Context, text string) (msgID int64, chatID string, ok bool, err error)
 }
 
 type Config struct {
@@ -248,13 +255,38 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 		if r.PreMove != nil {
 			pre = r.PreMove(ctx, row.A)
 		}
-		if msgID, err := r.N.Send(ctx, r.FormatMessage(row, sig, pre)); err != nil {
+		msgID, chatID, err := r.N.Alert(ctx, sig.Direction, r.FormatMessage(row, sig, pre))
+		if err != nil {
 			r.Log.Printf("ERROR sending alert for #%d: %v", row.ID, err)
-		} else if err := r.S.MarkNotified(ctx, id, msgID, r.Now()); err != nil {
+		} else if err := r.S.MarkNotified(ctx, id, msgID, chatID, r.Now()); err != nil {
 			r.Log.Printf("ERROR marking alert as sent: %v", err)
+		} else {
+			r.openTrade(ctx, id, row, sig)
 		}
 	}
 	return false, 0
+}
+
+// openTrade posts the paper-trade entry for an alert (D-098). Filings in market hours get no trade: the
+// daily-bar evaluator cannot score them. A failed send is logged and not retried (the alert went out).
+func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, sig analyzer.Signal) {
+	if sig.Direction != "up" && sig.Direction != "down" {
+		return
+	}
+	if evaluator.InMarketHours(row.A.DisseminatedAt) {
+		return
+	}
+	text := report.FormatTradeEntry(row.A.Company, row.A.Source, sig.Direction, row.A.DisseminatedAt, evaluator.DefaultConfig())
+	msgID, chatID, ok, err := r.N.Trade(ctx, text)
+	switch {
+	case !ok:
+	case err != nil:
+		r.Log.Printf("ERROR sending paper trade for #%d: %v", row.ID, err)
+	default:
+		if err := r.S.MarkTradeOpened(ctx, signalID, msgID, chatID, r.Now()); err != nil {
+			r.Log.Printf("ERROR marking paper trade as sent: %v", err)
+		}
+	}
 }
 
 func (r *Runner) duplicate(ctx context.Context, row store.Row, why string) {

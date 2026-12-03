@@ -119,7 +119,7 @@ func TestTriageSignalsPendingDuplicatesAndCap(t *testing.T) {
 	if n, _ := s.CountSignalsSince(ctx, now.Add(time.Hour).UnixMilli(), model); n != 0 {
 		t.Errorf("count in the future: %d", n)
 	}
-	if err := s.MarkNotified(ctx, id, 777, now); err != nil {
+	if err := s.MarkNotified(ctx, id, 777, "", now); err != nil {
 		t.Fatal(err)
 	}
 	var notified, msgID, sent int64

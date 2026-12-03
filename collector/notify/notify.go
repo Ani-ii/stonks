@@ -96,15 +96,25 @@ func (t *Telegram) post(ctx context.Context, text string, replyTo int64) (int64,
 	return r.Result.MessageID, nil
 }
 
-// Printer writes messages to a stream instead of sending them.
-type Printer struct{ W io.Writer }
+// Printer writes messages to a stream instead of sending them. Label names the chat (D-098 routes).
+type Printer struct {
+	W     io.Writer
+	Label string
+}
+
+func (p Printer) to() string {
+	if p.Label == "" {
+		return ""
+	}
+	return " to " + p.Label
+}
 
 func (p Printer) Send(_ context.Context, text string) (int64, error) {
-	_, err := fmt.Fprintf(p.W, "---- would send ----\n%s\n--------------------\n", text)
+	_, err := fmt.Fprintf(p.W, "---- would send%s ----\n%s\n--------------------\n", p.to(), text)
 	return 0, err
 }
 
 func (p Printer) Reply(_ context.Context, text string, replyTo int64) (int64, error) {
-	_, err := fmt.Fprintf(p.W, "---- would send (reply to message %d) ----\n%s\n--------------------\n", replyTo, text)
+	_, err := fmt.Fprintf(p.W, "---- would send%s (reply to message %d) ----\n%s\n--------------------\n", p.to(), replyTo, text)
 	return 0, err
 }

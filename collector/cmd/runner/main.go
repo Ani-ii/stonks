@@ -6,6 +6,7 @@
 //	go run ./cmd/runner -db ~/collector.db -provider gemini -notify telegram   # real model, real alerts
 //
 // Secrets come from environment variables only: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+// (optional per-chat routing: see notify.Router, D-098)
 // (put them in ~/.stonks.env and run `source ~/.stonks.env` first).
 package main
 
@@ -70,14 +71,12 @@ func main() {
 	var notifier runner.Notifier
 	switch *notifyMode {
 	case "off":
-	case "print":
-		notifier = notify.Printer{W: os.Stdout}
-	case "telegram":
-		tg := notify.NewTelegram(os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID"))
-		if err := tg.Check(); err != nil {
+	case "print", "telegram":
+		rt, err := notify.NewRouter(*notifyMode, os.Getenv, os.Stdout)
+		if err != nil {
 			die("%v", err)
 		}
-		notifier = tg
+		notifier = rt
 	default:
 		die("unknown -notify %q; use off, print or telegram", *notifyMode)
 	}

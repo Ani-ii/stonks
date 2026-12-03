@@ -334,3 +334,15 @@ func firstAfter(bars []Bar, date string) int {
 	}
 	return -1
 }
+
+// InMarketHours reports whether t falls inside 09:15-15:30 IST on a weekday. Filings in that window get
+// StatusUnsupported from Evaluate, so no paper trade is planned for them (D-098). A weekday exchange
+// holiday still counts as market hours here: the trading calendar is only known from price files.
+func InMarketHours(t time.Time) bool {
+	t = t.In(ist)
+	if t.Weekday() == time.Saturday || t.Weekday() == time.Sunday {
+		return false
+	}
+	m := minutesIST(t)
+	return m >= openMin && m < closeMin
+}
