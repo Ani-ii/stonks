@@ -56,6 +56,8 @@ var skip = []string{
 	"analyst / investor meet", "analysts/institutional investor meet", "newspaper publication",
 	"trading window", "certificate under", "monitoring agency report", "amendments to memorandum", "shareholders meeting", "postal ballot", "egm", "agm",
 	"esop", "esps", "statement of deviation", "insider trading", "board meeting intimation",
+	// NSE RSS feed (D-096): fund NAVs (~400 a day) and the spelling without spaces.
+	"declaration of nav", "analyst/investor meet",
 }
 
 var review = []string{

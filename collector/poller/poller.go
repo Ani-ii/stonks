@@ -30,7 +30,9 @@ type Poller struct {
 	Interval    time.Duration
 	MaxBSEPages int           // page cap per cycle (default 3)
 	BSEDays     int           // widen today's BSE range this many days back (0 = today only; D-033)
-	NSECap      int           // NSE feed row cap, used for gap warnings (default 20)
+	NSECap      int           // NSE feed row cap, used for gap warnings (default 20; 0 = off, e.g. for the RSS feed)
+	NoNSE       bool          // do not poll NSE at all (-nse off)
+	NSEInterval time.Duration // delay between NSE cycles; 0 = Interval (D-096: the RSS feed is polled every 60 s)
 	MaxBackoff  time.Duration // default 5 minutes
 	Now         func() time.Time
 	Log         *log.Logger
@@ -57,6 +59,9 @@ func New(f Fetcher, s Store, interval time.Duration, l *log.Logger) *Poller {
 func (p *Poller) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, src := range []string{"NSE", "BSE"} {
+		if src == "NSE" && p.NoNSE {
+			continue
+		}
 		wg.Add(1)
 		go func(src string) {
 			defer wg.Done()
@@ -64,10 +69,14 @@ func (p *Poller) Run(ctx context.Context) {
 			for {
 				p.runOne(ctx, src, first) // the first cycle of each source is "backlog"
 				first = false
+				wait := p.Interval
+				if src == "NSE" && p.NSEInterval > 0 {
+					wait = p.NSEInterval
+				}
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(p.Interval):
+				case <-time.After(wait):
 				}
 			}
 		}(src)

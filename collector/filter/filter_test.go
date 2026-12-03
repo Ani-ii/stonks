@@ -13,6 +13,11 @@ func TestClassifyRealCategories(t *testing.T) {
 		want                Decision
 	}{
 		{"BSE", "Company Update", "Buy back", "", Analyze},
+		// NSE RSS subjects (D-096)
+		{"NSE", "Declaration of NAV", "", "", Skip},
+		{"NSE", "Analyst/Investor Meet Para A-XBRL", "", "", Skip},
+		{"NSE", "Acquisition (including agreement to acquire)-XBRL", "", "", Analyze},
+		{"NSE", "Alteration Of Capital and Fund Raising-XBRL", "", "", Analyze},
 		{"BSE", "Board Meeting", "Outcome of Board Meeting", "", Analyze},
 		{"BSE", "Result", "Financial Results", "", Analyze},
 		{"BSE", "Company Update", "Acquisition", "", Analyze},

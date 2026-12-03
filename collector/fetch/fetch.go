@@ -28,7 +28,13 @@ type Client struct {
 	NSEHTTP *http.Client // NSE: HTTP/1.1 only (D-040)
 	NSEBase string       // https://www.nseindia.com
 	BSEBase string       // https://api.bseindia.com
-	reqs    atomic.Int64
+	// NSEFeed picks the NSE source: "rss" (default since D-096, public RSS on the archive host) or "api"
+	// (the JSON API on www.nseindia.com, blocked with 403 since 3 Dec 2026, U-27).
+	NSEFeed     string
+	NSEArchBase string // https://nsearchives.nseindia.com
+	rss         nseRSS
+	Logf        func(format string, args ...any) // optional, for non-fatal warnings
+	reqs        atomic.Int64
 }
 
 func newHTTP(http11Only bool) *http.Client {
@@ -54,10 +60,12 @@ func NewHTTPClient(http11Only bool) *http.Client { return newHTTP(http11Only) }
 
 func New() *Client {
 	return &Client{
-		HTTP:    newHTTP(false),
-		NSEHTTP: newHTTP(true),
-		NSEBase: "https://www.nseindia.com",
-		BSEBase: "https://api.bseindia.com",
+		HTTP:        newHTTP(false),
+		NSEHTTP:     newHTTP(true),
+		NSEBase:     "https://www.nseindia.com",
+		BSEBase:     "https://api.bseindia.com",
+		NSEFeed:     "rss",
+		NSEArchBase: NSEArchiveBase,
 	}
 }
 
@@ -138,9 +146,18 @@ func (c *Client) bseReq(from, to time.Time, page int) (string, map[string]string
 	}
 }
 
-// NSELatest returns the newest announcements across all stocks (the feed appeared to cap at 20 rows).
-// On 401/403 it visits the home page once to refresh cookies and retries.
+// NSELatest returns the newest NSE announcements from the feed chosen by NSEFeed. With "rss" a nil, nil
+// answer means the feed has not changed; rows may come back together with a non-fatal equity-list error.
 func (c *Client) NSELatest(ctx context.Context) ([]announce.Announcement, error) {
+	if c.NSEFeed == "rss" {
+		return c.NSERSSLatest(ctx)
+	}
+	return c.NSEAPILatest(ctx)
+}
+
+// NSEAPILatest reads the JSON API (the feed appeared to cap at 20 rows).
+// On 401/403 it visits the home page once to refresh cookies and retries.
+func (c *Client) NSEAPILatest(ctx context.Context) ([]announce.Announcement, error) {
 	url, h := c.nseReq()
 	body, err := c.get(ctx, c.NSEHTTP, url, h)
 	if se, ok := err.(*StatusError); ok && (se.Code == 401 || se.Code == 403) {

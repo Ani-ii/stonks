@@ -40,7 +40,7 @@ func TestNSELatestAndBSEPage(t *testing.T) {
 	c := New()
 	c.NSEBase, c.BSEBase = srv.URL, srv.URL
 
-	n, err := c.NSELatest(context.Background())
+	n, err := c.NSEAPILatest(context.Background())
 	if err != nil || len(n) != 2 || !strings.Contains(nseRef, "corporate-filings-announcements") {
 		t.Fatalf("nse err=%v rows=%d ref=%q", err, len(n), nseRef)
 	}
@@ -72,7 +72,7 @@ func TestBlockedIsStatusError(t *testing.T) {
 	if !ok || se.Code != 403 || !strings.Contains(se.Snippet, "Access Denied") {
 		t.Fatalf("want 403 StatusError, got %v", err)
 	}
-	if _, err := c.NSELatest(context.Background()); err == nil {
+	if _, err := c.NSEAPILatest(context.Background()); err == nil {
 		t.Fatal("NSE should fail after retry on 403")
 	}
 }
@@ -91,7 +91,7 @@ func TestRetriesOnceAfterTransportError(t *testing.T) {
 	defer srv.Close()
 	c := New()
 	c.NSEBase = srv.URL
-	rows, err := c.NSELatest(context.Background())
+	rows, err := c.NSEAPILatest(context.Background())
 	if err != nil || len(rows) != 2 || calls != 2 {
 		t.Fatalf("err=%v rows=%d calls=%d (want success after exactly one retry)", err, len(rows), calls)
 	}

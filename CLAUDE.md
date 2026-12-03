@@ -5,7 +5,7 @@ The full project history and decisions are in `DECISIONS.md`, which is the singl
 ## Layout
 - `collector/` is the Go module (`stonks`). Packages: announce, fetch, poller, store, filter, match, attach, analyzer, notify, runner, prices, pricesync, evaluator, report, health, api.
 - The commands are in `collector/cmd/`:
-  - `collector` polls NSE and BSE.
+  - `collector` polls NSE (public RSS feed since D-096) and BSE.
   - `runner` does triage, analysis with the LLM, and alerts.
   - `evaluate` scores signals against daily prices.
   - `analyze` is a read-only test tool.
