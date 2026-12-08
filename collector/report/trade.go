@@ -60,7 +60,7 @@ var sideIcon = map[string]string{"UP": "🟢 BUY", "DOWN": "🔴 SHORT"}
 // FormatOpenTrades answers /open (D-099): posted paper trades still waiting for their result.
 func FormatOpenTrades(open []store.OpenTrade) string {
 	if len(open) == 0 {
-		return "📂 No open paper trades.\nEntries are posted with after-hours UP/DOWN alerts; results follow the evening scoring run."
+		return "📂 No open paper trades.\nAfter-hours UP/DOWN alerts enter at the next open (result after the evening scoring run); market-hours alerts enter live and exit by that day's close (D-101)."
 	}
 	ist := time.FixedZone("IST", 5*3600+1800)
 	var b strings.Builder
@@ -71,9 +71,11 @@ func FormatOpenTrades(open []store.OpenTrade) string {
 			break
 		}
 		state := "result after the evening scoring run"
-		switch t.Status {
-		case "":
-		case evaluator.StatusNoPrices:
+		switch {
+		case t.Live:
+			state = "⚡ live, exits by today's close"
+		case t.Status == "":
+		case t.Status == evaluator.StatusNoPrices:
 			state = "waiting for price files"
 		default:
 			state = "scored, result being posted"
@@ -97,13 +99,17 @@ func FormatTradeStats(closed []store.ClosedTrade, open int, card evaluator.Card)
 		n, wins int
 		sum     float64
 	}
-	all, per, notTraded := agg{}, map[string]*agg{"UP": {}, "DOWN": {}}, 0
+	all, per, live, notTraded := agg{}, map[string]*agg{"UP": {}, "DOWN": {}}, agg{}, 0
 	for _, t := range closed {
 		if !t.Traded {
 			notTraded++
 			continue
 		}
-		for _, a := range []*agg{&all, per[t.Direction]} {
+		group := []*agg{&all, per[t.Direction]}
+		if t.Live {
+			group = append(group, &live)
+		}
+		for _, a := range group {
 			if a == nil {
 				continue
 			}
@@ -125,6 +131,9 @@ func FormatTradeStats(closed []store.ClosedTrade, open int, card evaluator.Card)
 			}
 		}
 		fmt.Fprintf(&b, "  %s\n", strings.Join(parts, " · "))
+		if live.n > 0 {
+			fmt.Fprintf(&b, "  ⚡ live intraday %d, won %s, avg %+.1f%%\n", live.n, pct(live.wins, live.n), live.sum/float64(live.n))
+		}
 	}
 	fmt.Fprintf(&b, "Not traded: %d · Open: %d (/open)\n", notTraded, open)
 
@@ -152,4 +161,53 @@ func tradeTotals(g evaluator.Group) (trades, wins int, sum float64) {
 		sum += l.SumTradePct
 	}
 	return
+}
+
+// FormatLiveEntry is the live paper-trade entry for an alert sent during market hours (D-101).
+func FormatLiveEntry(company, source, direction string, entry float64, at time.Time, cfg evaluator.Config) string {
+	side, tgt, stp := "BUY", "+", "−"
+	if strings.EqualFold(direction, "down") {
+		side, tgt, stp = "SHORT", "−", "+"
+	}
+	ist := at.In(time.FixedZone("IST", 5*3600+1800))
+	var b strings.Builder
+	fmt.Fprintf(&b, "⚡ LIVE PAPER TRADE · %s %s (%s)\n", side, company, source)
+	fmt.Fprintf(&b, "Entry Rs %s at %s IST (live price at the alert)\n", money(entry), ist.Format("15:04"))
+	fmt.Fprintf(&b, "Target %s%.1f%% · Stop-loss %s%.1f%% · otherwise exit at today's close\n", tgt, cfg.TargetPct, stp, cfg.StopPct)
+	fmt.Fprintf(&b, "Costs %.1f%% round trip. Paper only: no real order is placed.", cfg.CostPct)
+	return b.String()
+}
+
+// FormatLiveResult is the reply under a live paper-trade entry after the close.
+func FormatLiveResult(company, source, direction string, entry, exit float64, exitAt time.Time, reason string, pctAfterCosts float64) string {
+	side := "BUY"
+	if strings.EqualFold(direction, "down") {
+		side = "SHORT"
+	}
+	if reason == "no_data" {
+		return fmt.Sprintf("⚪ NOT JUDGED · %s %s (%s)\nNo intraday prices after the entry; not counted.", side, company, source)
+	}
+	mark := "❌ LOSS"
+	if pctAfterCosts > 0 {
+		mark = "✅ WIN"
+	}
+	how := map[string]string{
+		"target":    "hit the profit target",
+		"stop":      "hit the stop-loss",
+		"ambiguous": "touched target and stop-loss in one 5-min bar (counted as stop-loss)",
+		"close":     "held to the close",
+	}[reason]
+	if how == "" {
+		how = reason
+	}
+	ist := exitAt.In(time.FixedZone("IST", 5*3600+1800))
+	return fmt.Sprintf("%s · ⚡ %s %s (%s)\n%s at %s: Rs %s → Rs %s, %+.1f%% after costs",
+		mark, side, company, source, how, ist.Format("15:04"), money(entry), money(exit), pctAfterCosts)
+}
+
+func money(v float64) string {
+	if v >= 1000 {
+		return fmt.Sprintf("%.1f", v)
+	}
+	return fmt.Sprintf("%.2f", v)
 }

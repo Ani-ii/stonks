@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"regexp"
 	"strings"
@@ -70,6 +71,10 @@ func (t *Telegram) post(ctx context.Context, text string, replyTo int64) (int64,
 		return 0, errors.New(t.redact(err.Error()))
 	}
 	req.Header.Set("Content-Type", "application/json")
+	return t.do(req)
+}
+
+func (t *Telegram) do(req *http.Request) (int64, error) {
 	resp, err := t.HTTP.Do(req)
 	if err != nil {
 		return 0, errors.New(t.redact(err.Error()))
@@ -96,6 +101,39 @@ func (t *Telegram) post(ctx context.Context, text string, replyTo int64) (int64,
 	return r.Result.MessageID, nil
 }
 
+// Photo posts a PNG with an optional caption (max 1024 characters), as a reply when replyTo > 0 (D-101).
+func (t *Telegram) Photo(ctx context.Context, png []byte, caption string, replyTo int64) (int64, error) {
+	if r := []rune(caption); len(r) > 1000 {
+		caption = string(r[:1000]) + "..."
+	}
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	_ = w.WriteField("chat_id", t.ChatID)
+	if caption != "" {
+		_ = w.WriteField("caption", caption)
+	}
+	if replyTo > 0 {
+		rp, _ := json.Marshal(map[string]any{"message_id": replyTo, "allow_sending_without_reply": true})
+		_ = w.WriteField("reply_parameters", string(rp))
+	}
+	fw, err := w.CreateFormFile("photo", "chart.png")
+	if err != nil {
+		return 0, err
+	}
+	if _, err := fw.Write(png); err != nil {
+		return 0, err
+	}
+	if err := w.Close(); err != nil {
+		return 0, err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/bot%s/sendPhoto", strings.TrimRight(t.BaseURL, "/"), t.Token), &body)
+	if err != nil {
+		return 0, errors.New(t.redact(err.Error()))
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return t.do(req)
+}
+
 // Printer writes messages to a stream instead of sending them. Label names the chat (D-098 routes).
 type Printer struct {
 	W     io.Writer
@@ -116,5 +154,10 @@ func (p Printer) Send(_ context.Context, text string) (int64, error) {
 
 func (p Printer) Reply(_ context.Context, text string, replyTo int64) (int64, error) {
 	_, err := fmt.Fprintf(p.W, "---- would send%s (reply to message %d) ----\n%s\n--------------------\n", p.to(), replyTo, text)
+	return 0, err
+}
+
+func (p Printer) Photo(_ context.Context, png []byte, caption string, replyTo int64) (int64, error) {
+	_, err := fmt.Fprintf(p.W, "---- would send%s a photo (%d bytes PNG, reply to message %d) ----\n%s\n--------------------\n", p.to(), len(png), replyTo, caption)
 	return 0, err
 }

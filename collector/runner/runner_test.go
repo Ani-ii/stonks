@@ -131,7 +131,8 @@ func sig(dir string, conf float64, mat string) analyzer.Signal {
 type fakeNotifier struct {
 	msgs     []string
 	trades   []string
-	tradesOn bool // a trades chat is configured
+	photos   []string // "chat/replyTo"
+	tradesOn bool     // a trades chat is configured
 	err      error
 }
 
@@ -149,6 +150,11 @@ func (n *fakeNotifier) Trade(_ context.Context, t string) (int64, string, bool, 
 	}
 	n.trades = append(n.trades, t)
 	return 2, "chat-trades", true, nil
+}
+
+func (n *fakeNotifier) Photo(_ context.Context, chatID string, png []byte, _ string, replyTo int64) error {
+	n.photos = append(n.photos, fmt.Sprintf("%s/%d/%d", chatID, replyTo, len(png)))
+	return nil
 }
 
 var t0 = time.Date(2026, 10, 29, 20, 0, 0, 0, announce.IST)
@@ -460,5 +466,42 @@ func TestAlertRoutingAndPaperTrades(t *testing.T) {
 	r2.Step(context.Background())
 	if len(n2.msgs) != 1 || len(f2.trades) != 0 {
 		t.Errorf("without a trades chat: alerts=%d trades=%d", len(n2.msgs), len(f2.trades))
+	}
+}
+
+// D-101: the chart is posted under its alert; a market-hours alert opens a live trade (not a D-098 one),
+// but only while the market is still open when the alert goes out.
+func TestChartAndLiveTrade(t *testing.T) {
+	m := &fakeModel{answer: func(analyzer.Input) (analyzer.Signal, error) { return sig("up", 0.8, "high"), nil }}
+	r, f, _ := setup(m)
+	n := &fakeNotifier{tradesOn: true}
+	r.N = n
+	r.Cfg.Since = 48 * time.Hour
+	r.Now = func() time.Time { return t0.Add(-8*time.Hour + 2*time.Minute) } // 12:02 IST Thursday
+	r.Chart = func(context.Context, announce.Announcement) ([]byte, error) { return []byte("png!"), nil }
+	var live []string
+	r.LiveTrade = func(_ context.Context, id int64, a announce.Announcement, dir string) {
+		live = append(live, fmt.Sprintf("%d %s %s", id, a.Company, dir))
+	}
+	f.add(filing("BSE", "3", "Midday Ltd", "Result", "Financial Results", -8*time.Hour)) // 12:00 IST
+	r.Step(context.Background())
+	if len(n.msgs) != 1 || len(n.photos) != 1 || n.photos[0] != "chat-up/1/4" {
+		t.Fatalf("alerts=%d photos=%v, want one chart replying to message 1 in chat-up", len(n.msgs), n.photos)
+	}
+	if len(live) != 1 || !strings.Contains(live[0], "Midday Ltd up") || len(n.trades) != 0 {
+		t.Fatalf("live=%v daily trades=%v: want one live trade and no next-open trade", live, n.trades)
+	}
+
+	// Same filing analysed after the close (runner was behind): no live trade.
+	r2, f2, _ := setup(m)
+	n2 := &fakeNotifier{tradesOn: true}
+	r2.N = n2
+	r2.Cfg.Since = 48 * time.Hour
+	called := false
+	r2.LiveTrade = func(context.Context, int64, announce.Announcement, string) { called = true }
+	f2.add(filing("BSE", "3", "Midday Ltd", "Result", "Financial Results", -8*time.Hour))
+	r2.Step(context.Background()) // r2.Now is 20:10 IST
+	if called || len(n2.photos) != 0 {
+		t.Errorf("after close: live trade called=%v, photos=%v (no Chart hook set)", called, n2.photos)
 	}
 }

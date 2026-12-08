@@ -38,6 +38,8 @@ type Notifier interface {
 	Alert(ctx context.Context, direction, text string) (msgID int64, chatID string, err error)
 	// Trade sends a paper-trade message; ok is false when no trades chat is configured.
 	Trade(ctx context.Context, text string) (msgID int64, chatID string, ok bool, err error)
+	// Photo posts a PNG in a chat as a reply (the price chart under its alert, D-101).
+	Photo(ctx context.Context, chatID string, png []byte, caption string, replyTo int64) error
 }
 
 type Config struct {
@@ -92,6 +94,10 @@ type Runner struct {
 	// PreMove returns a one-line "already moved?" summary for the alert (D-084); nil or "" = no line.
 	// Informational only: it never changes the signal.
 	PreMove func(ctx context.Context, a announce.Announcement) string
+	// Chart draws the price picture posted under each alert (D-101); nil = none. Errors are only logged.
+	Chart func(ctx context.Context, a announce.Announcement) ([]byte, error)
+	// LiveTrade opens a live paper trade for an UP/DOWN alert sent in market hours (D-101); nil = none.
+	LiveTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string)
 	Cfg  Config
 	Now  func() time.Time
 	Log  *log.Logger
@@ -272,10 +278,26 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 		} else if err := r.S.MarkNotified(ctx, id, msgID, chatID, r.Now()); err != nil {
 			r.Log.Printf("ERROR marking alert as sent: %v", err)
 		} else {
+			r.postChart(ctx, row, chatID, msgID)
 			r.openTrade(ctx, id, row, sig)
 		}
 	}
 	return false, 0
+}
+
+// postChart replies to the alert with the price chart. Failures are logged; the alert already went out.
+func (r *Runner) postChart(ctx context.Context, row store.Row, chatID string, msgID int64) {
+	if r.Chart == nil {
+		return
+	}
+	png, err := r.Chart(ctx, row.A)
+	if err != nil {
+		r.Log.Printf("chart for #%d skipped: %v", row.ID, err)
+		return
+	}
+	if err := r.N.Photo(ctx, chatID, png, "", msgID); err != nil {
+		r.Log.Printf("ERROR sending chart for #%d: %v", row.ID, err)
+	}
 }
 
 // openTrade posts the paper-trade entry for an alert (D-098). Filings in market hours get no trade: the
@@ -285,6 +307,10 @@ func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, s
 		return
 	}
 	if evaluator.InMarketHours(row.A.DisseminatedAt) {
+		// The daily-bar evaluator cannot score these; a live trade can (D-101).
+		if r.LiveTrade != nil && evaluator.InMarketHours(r.Now()) {
+			r.LiveTrade(ctx, signalID, row.A, sig.Direction)
+		}
 		return
 	}
 	text := report.FormatTradeEntry(row.A.Company, row.A.Source, sig.Direction, row.A.DisseminatedAt, evaluator.DefaultConfig())

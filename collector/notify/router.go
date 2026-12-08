@@ -14,6 +14,11 @@ type Sender interface {
 	Reply(ctx context.Context, text string, replyTo int64) (int64, error)
 }
 
+// PhotoSender can post images (Telegram and Printer do).
+type PhotoSender interface {
+	Photo(ctx context.Context, png []byte, caption string, replyTo int64) (int64, error)
+}
+
 // Route is a named chat. ChatID is what gets stored with each alert so its verdict goes to the same chat.
 type Route struct {
 	Name   string // main, up, down, trades
@@ -125,4 +130,18 @@ func (r *Router) ForChat(chatID string) (s Sender, found bool) {
 		}
 	}
 	return r.Main.S, false
+}
+
+// Photo posts a PNG in the chat with the given id, as a reply to replyTo (the chart under its alert, D-101).
+func (r *Router) Photo(ctx context.Context, chatID string, png []byte, caption string, replyTo int64) error {
+	s, found := r.ForChat(chatID)
+	if !found {
+		replyTo = 0
+	}
+	ps, ok := s.(PhotoSender)
+	if !ok {
+		return errors.New("chat cannot send photos")
+	}
+	_, err := ps.Photo(ctx, png, caption, replyTo)
+	return err
 }

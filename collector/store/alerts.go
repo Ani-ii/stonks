@@ -85,6 +85,7 @@ type OpenTrade struct {
 	Direction string // UP or DOWN
 	PostedMs  int64
 	Status    string // outcome status so far; '' = not scored yet, NO_PRICES = waiting for price files
+	Live      bool   // live intraday trade (D-101): settles after today's close
 }
 
 // OpenTrades lists posted paper trades still waiting for their result, oldest first.
@@ -106,7 +107,27 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	live, err := e.db.QueryContext(ctx, `SELECT lt.signal_id, COALESCE(a.company,''), a.source, UPPER(lt.direction), lt.entry_ms
+ FROM live_trades lt JOIN signals s ON s.id = lt.signal_id JOIN announcements a ON a.id = s.announcement_id
+ WHERE lt.settled_ms IS NULL AND (? = '' OR s.model = ?) ORDER BY lt.entry_ms`, model, model)
+	if err != nil {
+		if strings.Contains(err.Error(), "no such table") {
+			return out, nil
+		}
+		return nil, err
+	}
+	defer live.Close()
+	for live.Next() {
+		t := OpenTrade{Live: true}
+		if err := live.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, live.Err()
 }
 
 // ClosedTrade is a posted paper trade whose result was sent.
@@ -114,6 +135,7 @@ type ClosedTrade struct {
 	Direction string // UP or DOWN
 	Traded    bool   // false: not traded (illiquid, not traded that day, ...)
 	TradePct  float64
+	Live      bool // live intraday trade (D-101)
 }
 
 // ClosedTrades lists posted paper trades whose result was sent, in posting order.
@@ -134,5 +156,25 @@ func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, e
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	live, err := e.db.QueryContext(ctx, `SELECT UPPER(lt.direction), lt.exit_reason != 'no_data', COALESCE(lt.trade_pct, 0)
+ FROM live_trades lt JOIN signals s ON s.id = lt.signal_id
+ WHERE lt.settled_ms IS NOT NULL AND (? = '' OR s.model = ?) ORDER BY lt.entry_ms`, model, model)
+	if err != nil {
+		if strings.Contains(err.Error(), "no such table") {
+			return out, nil
+		}
+		return nil, err
+	}
+	defer live.Close()
+	for live.Next() {
+		t := ClosedTrade{Live: true}
+		if err := live.Scan(&t.Direction, &t.Traded, &t.TradePct); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, live.Err()
 }
