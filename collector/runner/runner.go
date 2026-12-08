@@ -49,6 +49,10 @@ type Config struct {
 	MinMateriality  string        // alerts need at least this materiality: "high" or "medium" (default medium)
 	MinConfidence   float64       // alerts need at least this confidence (default 0.5)
 	MaxTextAttempts int           // attachment download attempts before falling back to metadata only (default 3)
+	// TextRetryFor is the least time to keep retrying a failing attachment, counted from the first failure
+	// (default 3 min). NSE's RSS item often appears before its PDF finishes uploading: the download is cut
+	// short and pdftotext fails ("Couldn't find trailer dictionary"); 3 passes 10 s apart were too few (D-100).
+	TextRetryFor time.Duration
 }
 
 func (c Config) withDefaults() Config {
@@ -73,6 +77,9 @@ func (c Config) withDefaults() Config {
 	if c.MaxTextAttempts <= 0 {
 		c.MaxTextAttempts = 3
 	}
+	if c.TextRetryFor <= 0 {
+		c.TextRetryFor = 3 * time.Minute
+	}
 	return c
 }
 
@@ -90,11 +97,12 @@ type Runner struct {
 	Log  *log.Logger
 
 	attempts  map[int64]int
+	firstFail map[int64]time.Time
 	capLogged bool
 }
 
 func New(s Store, a analyzer.Analyzer, cfg Config, l *log.Logger) *Runner {
-	return &Runner{S: s, A: a, Cfg: cfg.withDefaults(), Now: time.Now, Log: l, attempts: map[int64]int{}}
+	return &Runner{S: s, A: a, Cfg: cfg.withDefaults(), Now: time.Now, Log: l, attempts: map[int64]int{}, firstFail: map[int64]time.Time{}}
 }
 
 // Run repeats Step until ctx is cancelled, waiting at least interval between passes.
@@ -199,7 +207,10 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 			// permanent: analyse from the metadata alone
 		default:
 			r.attempts[row.ID]++
-			if r.attempts[row.ID] < cfg.MaxTextAttempts {
+			if _, seen := r.firstFail[row.ID]; !seen {
+				r.firstFail[row.ID] = now
+			}
+			if r.attempts[row.ID] < cfg.MaxTextAttempts || now.Sub(r.firstFail[row.ID]) < cfg.TextRetryFor {
 				r.Log.Printf("WARN attachment for #%d not available yet (%v); will retry", row.ID, err)
 				return false, 0
 			}

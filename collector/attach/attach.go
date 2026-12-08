@@ -1,4 +1,4 @@
-// Package attach downloads a filing's attached PDF and extracts its text (D-025), so the analyzer can read
+// Package attach downloads a filing's attached PDF (or NSE XBRL file, D-100) and extracts its text (D-025), so the analyzer can read
 // the actual numbers instead of only the headline. Text is cached on disk by URL, so a filing seen on both
 // exchanges or analysed twice is downloaded once. Extraction uses the poppler `pdftotext` program
 // (install with: sudo apt install poppler-utils).
@@ -25,7 +25,7 @@ import (
 
 var (
 	ErrNoAttachment = errors.New("filing has no attachment")
-	ErrNotPDF       = errors.New("attachment is not a PDF")
+	ErrNotPDF       = errors.New("attachment is not a PDF or XBRL file")
 	ErrTooLarge     = errors.New("attachment too large")
 	ErrNoText       = errors.New("PDF has no extractable text (probably a scan)")
 )
@@ -82,11 +82,19 @@ func (f *Fetcher) Text(ctx context.Context, a announce.Announcement) (string, er
 			return string(b), nil
 		}
 	}
-	pdf, err := f.download(ctx, url)
+	body, err := f.download(ctx, url)
 	if err != nil {
 		return "", err
 	}
-	text, err := f.Extract(ctx, pdf)
+	var text string
+	switch {
+	case bytes.HasPrefix(body, []byte("%PDF")):
+		text, err = f.Extract(ctx, body)
+	case IsXBRL(body):
+		text, err = XBRLToText(body) // NSE Reg 30 filings linked to a SEBI XBRL file (D-100)
+	default:
+		return "", ErrNotPDF
+	}
 	if err != nil {
 		return "", err
 	}
@@ -108,7 +116,7 @@ func (f *Fetcher) download(ctx context.Context, url string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36")
-	req.Header.Set("Accept", "application/pdf,*/*")
+	req.Header.Set("Accept", "application/pdf,application/xml,*/*")
 	if strings.Contains(url, "bseindia") {
 		req.Header.Set("Referer", "https://www.bseindia.com/")
 	} else {
@@ -132,9 +140,6 @@ func (f *Fetcher) download(ctx context.Context, url string) ([]byte, error) {
 	}
 	if int64(len(body)) > limit {
 		return nil, ErrTooLarge
-	}
-	if !bytes.HasPrefix(body, []byte("%PDF")) {
-		return nil, ErrNotPDF
 	}
 	return body, nil
 }

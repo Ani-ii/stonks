@@ -314,14 +314,21 @@ func TestAttachmentFailures(t *testing.T) {
 	r2.Text = func(context.Context, announce.Announcement) (string, error) {
 		return "", errors.New("attachment http 503")
 	}
+	clock := t0.Add(10 * time.Minute)
+	r2.Now = func() time.Time { return clock }
 	r2.Step(context.Background())
 	r2.Step(context.Background())
 	if m2.calls != 0 {
 		t.Fatalf("model must not be called while the attachment is still being retried: calls=%d", m2.calls)
 	}
-	r2.Step(context.Background()) // third attempt: give up and analyse the metadata
+	r2.Step(context.Background()) // third attempt, but only seconds after the first failure: keep retrying (D-100)
+	if m2.calls != 0 {
+		t.Fatalf("must keep retrying for TextRetryFor after the first failure: calls=%d", m2.calls)
+	}
+	clock = clock.Add(3 * time.Minute)
+	r2.Step(context.Background()) // 3 min later: give up and analyse the metadata
 	if m2.calls != 1 {
-		t.Fatalf("after %d failed attempts the filing should be analysed from metadata: calls=%d", 3, m2.calls)
+		t.Fatalf("after the retry window the filing should be analysed from metadata: calls=%d", m2.calls)
 	}
 }
 
