@@ -6,7 +6,7 @@ Version: 1.45 | Last updated: 2026-12-03 | Status: M1, M2 done; collector back u
 ## 0. INSTRUCTIONS TO ANY LLM READING THIS (read first)
 
 **Two ways to work (D-081):**
-- **Claude Code** (the agent works in the repo at `~/spike`, a git repository): edit this file in place as you go and commit it together with the code. Do NOT print the whole file at the end. Rules 3-4 below about outputting the full file do not apply; "deliver the file" means the file on disk is up to date and committed. Also read `AGENTS.md` (commands, paths, safety rules; `CLAUDE.md` just imports it).
+- **Claude Code** (the agent works in the repo at `~/spike`, a git repository): edit this file in place as you go and commit it together with the code. Do NOT print the whole file at the end. Rules 3-4 below about outputting the full file do not apply; "deliver the file" means the file on disk is up to date and committed. Also read `CLAUDE.md` (commands, paths, safety rules).
 - **Chat** (the owner pastes this file into a chat LLM): rules 1-6 apply as written.
 
 The owner (Anish) pastes this whole file at the start of a chat session. You are continuing an existing project. Do this:
