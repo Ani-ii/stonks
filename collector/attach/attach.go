@@ -25,7 +25,7 @@ import (
 
 var (
 	ErrNoAttachment = errors.New("filing has no attachment")
-	ErrNotPDF       = errors.New("attachment is not a PDF or XBRL file")
+	ErrNotPDF       = errors.New("attachment is not a PDF, XBRL or ZIP file")
 	ErrTooLarge     = errors.New("attachment too large")
 	ErrNoText       = errors.New("PDF has no extractable text (probably a scan)")
 )
@@ -92,6 +92,8 @@ func (f *Fetcher) Text(ctx context.Context, a announce.Announcement) (string, er
 		text, err = f.Extract(ctx, body)
 	case IsXBRL(body):
 		text, err = XBRLToText(body) // NSE Reg 30 filings linked to a SEBI XBRL file (D-100)
+	case IsZIP(body):
+		text, err = f.zipText(ctx, body) // NSE director/KMP filings: XBRL + PDF in a ZIP (D-102)
 	default:
 		return "", ErrNotPDF
 	}
@@ -116,7 +118,7 @@ func (f *Fetcher) download(ctx context.Context, url string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36")
-	req.Header.Set("Accept", "application/pdf,application/xml,*/*")
+	req.Header.Set("Accept", "application/pdf,application/xml,application/zip,*/*")
 	if strings.Contains(url, "bseindia") {
 		req.Header.Set("Referer", "https://www.bseindia.com/")
 	} else {
