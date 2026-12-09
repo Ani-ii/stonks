@@ -30,6 +30,9 @@ go.work.sum
 *.sqlite
 *.sqlite3
 
+# Dataset exports (cmd/dataset -csv): data, not code
+*.csv
+
 # Logs
 *.log
 
