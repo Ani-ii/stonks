@@ -28,6 +28,7 @@ import (
 	"stonks/announce"
 	"stonks/attach"
 	"stonks/chart"
+	"stonks/dataset"
 	"stonks/evaluator"
 	"stonks/livetrade"
 	"stonks/notify"
@@ -58,6 +59,7 @@ func main() {
 	priceEvery := flag.Duration("price-sync", 30*time.Minute, "how often to download new daily price files (with -premove)")
 	useCharts := flag.Bool("charts", true, "post a price chart under each alert (needs UPSTOX_ANALYTICS_TOKEN)")
 	liveTrades := flag.Bool("live-trades", true, "paper trades on Upstox prices: live in market hours, next-open otherwise (needs UPSTOX_ANALYTICS_TOKEN and a trades chat)")
+	useDataset := flag.Bool("dataset", true, "store training features for every signal and label them from Upstox candles after their session (D-105)")
 	tryChart := flag.String("try-chart", "", "draw the chart for this ISIN to /tmp/stonks-chart.png and exit (test)")
 	flag.Parse()
 
@@ -138,6 +140,7 @@ func main() {
 		att := attach.New(cache + "/stonks-attach")
 		r.Text, r.Link = att.Text, att.URL
 	}
+	snap := &dataset.Snapshotter{Save: st.SaveFeatures, Now: time.Now}
 	if *preMove {
 		// Own connection, like cmd/evaluate: the runner's handle is limited to one connection.
 		pdb, err := sql.Open("sqlite", "file:"+*dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
@@ -164,6 +167,9 @@ func main() {
 			}
 		}()
 		r.PreMove = func(ctx context.Context, a announce.Announcement) string { return preMoveLine(ctx, ev, a) }
+		snap.Bars = func(ctx context.Context, a announce.Announcement) ([]evaluator.Bar, error) {
+			return filingBars(ctx, ev, a)
+		}
 	}
 	if up != nil {
 		// ISIN lookups and live trades use their own connection (the runner's handle has one connection).
@@ -209,7 +215,37 @@ func main() {
 				}
 			}()
 		}
-		logger.Printf("upstox: live line on, charts=%v, live trades=%v", r.Chart != nil, r.LiveTrade != nil)
+		if *useDataset {
+			snap.Quote = func(ctx context.Context, a announce.Announcement) (upstox.Quote, error) {
+				isin := isinOf(ctx, a)
+				if isin == "" {
+					return upstox.Quote{}, fmt.Errorf("no ISIN")
+				}
+				return up.QuoteISIN(ctx, isin)
+			}
+			lab := &dataset.Labeller{S: lst, M: up, Cfg: evaluator.DefaultConfig(), Now: time.Now, Log: logger}
+			go func() {
+				for {
+					if n := lab.Run(ctx, 200); n > 0 {
+						logger.Printf("dataset: labelled %d signals", n)
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(30 * time.Minute):
+					}
+				}
+			}()
+		}
+		logger.Printf("upstox: live line on, charts=%v, live trades=%v, dataset labels=%v", r.Chart != nil, r.LiveTrade != nil, *useDataset)
+	}
+	if *useDataset {
+		r.Snapshot = func(ctx context.Context, id int64, row store.Row, sig analyzer.Signal, textChars int, created time.Time, gate bool) {
+			in := dataset.Input{Row: row, Sig: sig, TextChars: textChars, Created: created, Gate: gate}
+			if err := snap.Take(ctx, id, in, false); err != nil {
+				logger.Printf("ERROR dataset snapshot for signal %d: %v", id, err)
+			}
+		}
 	}
 	logger.Printf("runner started: db=%s model=%s pdf=%v notify=%s since=%v daily-cap=%d (Ctrl+C to stop)",
 		*dbPath, an.Name(), *usePDF, *notifyMode, *since, *dailyCap)
@@ -234,14 +270,24 @@ func syncOnce(ctx context.Context, ev *store.Eval, logger *log.Logger) {
 	}
 }
 
-// preMoveLine describes how the stock moved before the filing, from the stored daily closes (D-084).
-func preMoveLine(ctx context.Context, ev *store.Eval, a announce.Announcement) string {
+// filingBars returns the stored daily bars of the filing's stock from 60 days before it to its day.
+func filingBars(ctx context.Context, ev *store.Eval, a announce.Announcement) ([]evaluator.Bar, error) {
 	pub := a.DisseminatedAt
 	if pub.IsZero() {
 		pub = time.Now()
 	}
 	from, to := pub.AddDate(0, 0, -60).Format("2006-01-02"), pub.In(announce.IST).Format("2006-01-02")
 	bars, _, err := pricesync.FindBars(ctx, ev, a.Source, a.Symbol, a.ScripCode, a.ISIN, from, to)
+	return bars, err
+}
+
+// preMoveLine describes how the stock moved before the filing, from the stored daily closes (D-084).
+func preMoveLine(ctx context.Context, ev *store.Eval, a announce.Announcement) string {
+	pub := a.DisseminatedAt
+	if pub.IsZero() {
+		pub = time.Now()
+	}
+	bars, err := filingBars(ctx, ev, a)
 	if err != nil {
 		return ""
 	}

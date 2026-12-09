@@ -120,7 +120,10 @@ func (e *Eval) EnsureSchema(ctx context.Context) error {
 	if err := ensureAlertColumns(ctx, e.db); err != nil {
 		return err
 	}
-	return ensureLiveTrades(ctx, e.db)
+	if err := ensureLiveTrades(ctx, e.db); err != nil {
+		return err
+	}
+	return ensureML(ctx, e.db)
 }
 
 func (e *Eval) HasDay(ctx context.Context, src, date string) (bool, error) {

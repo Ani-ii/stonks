@@ -26,7 +26,10 @@ func (s *SQLite) Migrate(ctx context.Context) error {
 	if err := ensureAlertColumns(ctx, s.db); err != nil {
 		return err
 	}
-	return ensureLiveTrades(ctx, s.db)
+	if err := ensureLiveTrades(ctx, s.db); err != nil {
+		return err
+	}
+	return ensureML(ctx, s.db)
 }
 
 // Seen returns which of the given source IDs are already stored.

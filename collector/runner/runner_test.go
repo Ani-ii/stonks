@@ -513,3 +513,40 @@ func TestChartAndLiveTrade(t *testing.T) {
 		t.Errorf("after close: live trade called=%v, photos=%v (no Chart hook set)", called, n2.photos)
 	}
 }
+
+func TestSnapshotForEverySignal(t *testing.T) {
+	answers := map[string]analyzer.Signal{
+		"1": sig("up", 0.8, "high"),      // alert
+		"2": sig("neutral", 0.9, "high"), // stored, not alerted: still a training row
+		"3": sig("up", 0.4, "medium"),    // below the confidence gate
+	}
+	m := &fakeModel{answer: func(in analyzer.Input) (analyzer.Signal, error) { return answers[in.Filing.SourceID], nil }}
+	r, f, _ := setup(m)
+	n := &fakeNotifier{}
+	r.N = n
+	var got []string
+	r.Snapshot = func(_ context.Context, id int64, row store.Row, s analyzer.Signal, _ int, created time.Time, gate bool) {
+		if created.IsZero() || id == 0 {
+			t.Errorf("snapshot without id/time: %d %v", id, created)
+		}
+		got = append(got, fmt.Sprintf("%s:%s:%v", row.A.SourceID, s.Direction, gate))
+	}
+	for i := 1; i <= 3; i++ {
+		f.add(filing("BSE", fmt.Sprint(i), fmt.Sprintf("Company%d Ltd", i), "Result", "Financial Results", time.Duration(i)*time.Minute*20))
+	}
+	r.Cfg.EventWindow = time.Minute
+	r.Step(context.Background())
+	if want := "1:up:true,2:neutral:false,3:up:false"; strings.Join(got, ",") != want || len(n.msgs) != 1 {
+		t.Fatalf("snapshots %v alerts %d, want %s and 1", got, len(n.msgs), want)
+	}
+
+	// Without a notifier (no Telegram) the rows are still collected.
+	r2, f2, _ := setup(m)
+	got = nil
+	r2.Snapshot = r.Snapshot
+	f2.add(filing("BSE", "1", "Company1 Ltd", "Result", "Financial Results", 20*time.Minute))
+	r2.Step(context.Background())
+	if len(got) != 1 {
+		t.Fatalf("snapshots without notifier: %v", got)
+	}
+}

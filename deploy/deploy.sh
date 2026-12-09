@@ -16,7 +16,7 @@ set -euo pipefail
 
 HOST="${STONKS_HOST:-stonks-vps}"
 SPIKE="$HOME/spike"
-CMDS=(collector runner evaluate status api bot)
+CMDS=(collector runner evaluate status api bot dataset)
 DRY=""
 [[ "${1:-}" == "-n" ]] && DRY=1
 

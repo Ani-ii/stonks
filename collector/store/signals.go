@@ -50,11 +50,15 @@ func scanRow(sc scanner) (Row, error) {
 	if err != nil {
 		return r, err
 	}
+	fillTimes(&r, sub, dis, seen, bl)
+	return r, nil
+}
+
+func fillTimes(r *Row, sub, dis, seen int64, bl int) {
 	r.A.SubmittedAt = time.UnixMilli(sub).In(announce.IST)
 	r.A.DisseminatedAt = time.UnixMilli(dis).In(announce.IST)
 	r.FirstSeen = time.UnixMilli(seen).In(announce.IST)
 	r.Backlog = bl != 0
-	return r, nil
 }
 
 func (s *SQLite) queryRows(ctx context.Context, q string, args ...any) ([]Row, error) {

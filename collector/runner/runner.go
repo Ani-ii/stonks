@@ -103,9 +103,12 @@ type Runner struct {
 	// NextOpenTrade posts and records a next-open paper trade settled on Upstox prices (D-104); false =
 	// not possible for this stock, so the end-of-day path (D-098) is used. nil = always end-of-day.
 	NextOpenTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref) bool
-	Cfg  Config
-	Now  func() time.Time
-	Log  *log.Logger
+	// Snapshot stores the training features of every new signal, alerted or not (D-105); nil = none.
+	// Called after the alert went out, so it never delays one; errors are only logged by the hook.
+	Snapshot func(ctx context.Context, signalID int64, row store.Row, sig analyzer.Signal, textChars int, created time.Time, gate bool)
+	Cfg      Config
+	Now      func() time.Time
+	Log      *log.Logger
 
 	attempts  map[int64]int
 	firstFail map[int64]time.Time
@@ -272,7 +275,8 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 	r.Log.Printf("SIGNAL %s %s | %s | %s %.2f %s (text %d chars)", row.A.Source, row.A.Company,
 		strings.TrimSpace(row.A.Category+" / "+row.A.Subcategory), strings.ToUpper(sig.Direction), sig.Confidence, sig.Materiality, len(text))
 
-	if r.N != nil && id != 0 && r.shouldAlert(sig) {
+	gate := r.shouldAlert(sig)
+	if r.N != nil && id != 0 && gate {
 		pre := ""
 		if r.PreMove != nil {
 			pre = r.PreMove(ctx, row.A)
@@ -286,6 +290,9 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 			r.postChart(ctx, row, chatID, msgID)
 			r.openTrade(ctx, id, row, sig, notify.Ref{ChatID: chatID, MessageID: msgID})
 		}
+	}
+	if r.Snapshot != nil && id != 0 {
+		r.Snapshot(ctx, id, row, sig, len(text), created, gate)
 	}
 	return false, 0
 }
