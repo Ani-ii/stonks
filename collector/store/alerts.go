@@ -21,7 +21,12 @@ var alertColumns = []struct{ name, def string }{
 
 // ensureAlertColumns adds the D-098 columns to an existing alerts table. Safe to run on every start.
 func ensureAlertColumns(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `PRAGMA table_info(alerts)`)
+	return addColumns(ctx, db, "alerts", alertColumns)
+}
+
+// addColumns adds the missing columns to an existing table.
+func addColumns(ctx context.Context, db *sql.DB, table string, cols []struct{ name, def string }) error {
+	rows, err := db.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
 	if err != nil {
 		return err
 	}
@@ -41,12 +46,12 @@ func ensureAlertColumns(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	for _, c := range alertColumns {
+	for _, c := range cols {
 		if have[c.name] {
 			continue
 		}
 		// Collector and runner start together and may both add the column: losing that race is fine.
-		if _, err := db.ExecContext(ctx, `ALTER TABLE alerts ADD COLUMN `+c.name+` `+c.def); err != nil &&
+		if _, err := db.ExecContext(ctx, `ALTER TABLE `+table+` ADD COLUMN `+c.name+` `+c.def); err != nil &&
 			!strings.Contains(err.Error(), "duplicate column name") {
 			return err
 		}
@@ -86,6 +91,8 @@ type OpenTrade struct {
 	PostedMs  int64
 	Status    string // outcome status so far; '' = not scored yet, NO_PRICES = waiting for price files
 	Live      bool   // live intraday trade (D-101): settles after today's close
+	Upstox    bool   // next-open trade settled on Upstox prices at its entry day's close (D-104)
+	EntryDay  string // Upstox next-open trade: first possible session, YYYY-MM-DD
 
 	// For the entry price in /open: the filing time and the codes its ISIN is found from.
 	FiledMs             int64
@@ -122,7 +129,7 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 		return nil, err
 	}
 	live, err := e.db.QueryContext(ctx, `SELECT lt.signal_id, COALESCE(a.company,''), a.source, UPPER(lt.direction), lt.entry_ms,
- lt.entry_price, a.disseminated_ms
+ lt.entry_price, a.disseminated_ms, lt.kind, lt.entry_day, COALESCE(a.isin,''), COALESCE(a.symbol,''), COALESCE(a.scrip_code,'')
  FROM live_trades lt JOIN signals s ON s.id = lt.signal_id JOIN announcements a ON a.id = s.announcement_id
  WHERE lt.settled_ms IS NULL AND (? = '' OR s.model = ?) ORDER BY lt.entry_ms`, model, model)
 	if err != nil {
@@ -133,10 +140,14 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 	}
 	defer live.Close()
 	for live.Next() {
-		t := OpenTrade{Live: true, EntryExact: true}
-		if err := live.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Entry, &t.FiledMs); err != nil {
+		var t OpenTrade
+		var kind string
+		if err := live.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Entry, &t.FiledMs, &kind, &t.EntryDay,
+			&t.ISIN, &t.Symbol, &t.Scrip); err != nil {
 			return nil, err
 		}
+		t.Live, t.Upstox = kind != KindNextOpen, kind == KindNextOpen
+		t.EntryExact = t.Entry > 0
 		out = append(out, t)
 	}
 	return out, live.Err()
@@ -145,14 +156,16 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 // ClosedTrade is a posted paper trade whose result was sent.
 type ClosedTrade struct {
 	Direction string // UP or DOWN
-	Traded    bool   // false: not traded (illiquid, not traded that day, ...)
+	Traded    bool   // false: not traded (illiquid, not traded that day, no prices, ...)
 	TradePct  float64
-	Live      bool // live intraday trade (D-101)
+	Live      bool  // live intraday trade (D-101)
+	EOD       bool  // settled on end-of-day bhavcopy prices by the evaluator (D-098, before D-104)
+	SettledMs int64 // when the result was posted
 }
 
 // ClosedTrades lists posted paper trades whose result was sent, in posting order.
 func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, error) {
-	rows, err := e.db.QueryContext(ctx, `SELECT UPPER(s.direction), o.status = 'OK' AND o.exit_reason NOT IN ('', 'no_trade'), o.trade_pct
+	rows, err := e.db.QueryContext(ctx, `SELECT UPPER(s.direction), o.status = 'OK' AND o.exit_reason NOT IN ('', 'no_trade'), o.trade_pct, al.trade_result_ms
  FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN outcomes o ON o.signal_id = s.id
  WHERE al.trade_ms IS NOT NULL AND al.trade_result_ms IS NOT NULL AND (? = '' OR s.model = ?)
  ORDER BY al.trade_ms, al.signal_id`, model, model)
@@ -162,8 +175,8 @@ func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, e
 	defer rows.Close()
 	var out []ClosedTrade
 	for rows.Next() {
-		var t ClosedTrade
-		if err := rows.Scan(&t.Direction, &t.Traded, &t.TradePct); err != nil {
+		t := ClosedTrade{EOD: true}
+		if err := rows.Scan(&t.Direction, &t.Traded, &t.TradePct, &t.SettledMs); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -171,9 +184,10 @@ func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, e
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	live, err := e.db.QueryContext(ctx, `SELECT UPPER(lt.direction), lt.exit_reason != 'no_data', COALESCE(lt.trade_pct, 0)
+	live, err := e.db.QueryContext(ctx, `SELECT UPPER(lt.direction), lt.exit_reason NOT IN ('no_data', 'not_traded'), COALESCE(lt.trade_pct, 0),
+ lt.kind, lt.settled_ms
  FROM live_trades lt JOIN signals s ON s.id = lt.signal_id
- WHERE lt.settled_ms IS NOT NULL AND (? = '' OR s.model = ?) ORDER BY lt.entry_ms`, model, model)
+ WHERE lt.settled_ms IS NOT NULL AND (? = '' OR s.model = ?) ORDER BY lt.settled_ms, lt.signal_id`, model, model)
 	if err != nil {
 		if strings.Contains(err.Error(), "no such table") {
 			return out, nil
@@ -182,10 +196,12 @@ func (e *Eval) ClosedTrades(ctx context.Context, model string) ([]ClosedTrade, e
 	}
 	defer live.Close()
 	for live.Next() {
-		t := ClosedTrade{Live: true}
-		if err := live.Scan(&t.Direction, &t.Traded, &t.TradePct); err != nil {
+		var t ClosedTrade
+		var kind string
+		if err := live.Scan(&t.Direction, &t.Traded, &t.TradePct, &kind, &t.SettledMs); err != nil {
 			return nil, err
 		}
+		t.Live = kind != KindNextOpen
 		out = append(out, t)
 	}
 	return out, live.Err()

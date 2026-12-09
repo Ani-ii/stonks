@@ -49,7 +49,7 @@ func TestAnswers(t *testing.T) {
 	}
 	stats, _, _ := b.Answer(ctx, "stats")
 	for _, want := range []string{"Closed 3 · won 2 (67%) · avg +0.3% after costs", "🟢 BUY 2, won 50%, avg +0.2% · 🔴 SHORT 1, won 100%, avg +0.5%",
-		"Not traded: 1 · Open: 2", "All scored UP/DOWN signals (all time)\nnone yet", "anecdotes"} {
+		"Not traded: 1 · Open: 2", "Calls checked against the market (all time)\nnone scored yet", "anecdotes"} {
 		if !strings.Contains(stats, want) {
 			t.Errorf("/stats missing %q:\n%s", want, stats)
 		}

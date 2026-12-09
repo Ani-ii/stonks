@@ -100,6 +100,9 @@ type Runner struct {
 	// LiveTrade opens a live paper trade for an UP/DOWN alert sent in market hours (D-101); nil = none.
 	// alert is the UP/DOWN alert message the trade replies to.
 	LiveTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref)
+	// NextOpenTrade posts and records a next-open paper trade settled on Upstox prices (D-104); false =
+	// not possible for this stock, so the end-of-day path (D-098) is used. nil = always end-of-day.
+	NextOpenTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref) bool
 	Cfg  Config
 	Now  func() time.Time
 	Log  *log.Logger
@@ -302,8 +305,9 @@ func (r *Runner) postChart(ctx context.Context, row store.Row, chatID string, ms
 	}
 }
 
-// openTrade posts the paper-trade entry for an alert (D-098). Filings in market hours get no trade: the
-// daily-bar evaluator cannot score them. A failed send is logged and not retried (the alert went out).
+// openTrade posts the paper-trade entry for an alert, as a reply to it. Filings in market hours get a live
+// trade (D-101); the others enter at the next open and are settled on Upstox prices (D-104), or, when that
+// is not possible, by the daily-bar evaluator (D-098). A failed send is logged and not retried.
 func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, sig analyzer.Signal, alert notify.Ref) {
 	if sig.Direction != "up" && sig.Direction != "down" {
 		return
@@ -314,6 +318,12 @@ func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, s
 			r.LiveTrade(ctx, signalID, row.A, sig.Direction, alert)
 		}
 		return
+	}
+	if r.NextOpenTrade != nil {
+		if r.NextOpenTrade(ctx, signalID, row.A, sig.Direction, alert) {
+			return
+		}
+		r.Log.Printf("paper trade #%d: not on Upstox; settled on end-of-day prices", row.ID)
 	}
 	text := report.FormatTradeEntry(row.A.Company, row.A.Source, sig.Direction, row.A.DisseminatedAt, evaluator.DefaultConfig())
 	msgID, chatID, ok, err := r.N.Trade(ctx, text, alert)

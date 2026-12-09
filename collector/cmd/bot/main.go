@@ -67,7 +67,11 @@ func main() {
 			if err != nil || isin == "" {
 				return 0, false, err
 			}
-			return livetrade.NextOpen(ctx, up, isin, time.UnixMilli(t.FiledMs), time.Now())
+			from := time.UnixMilli(t.FiledMs)
+			if d, err := time.ParseInLocation("2006-01-02", t.EntryDay, livetrade.IST); err == nil {
+				from = d // stored entry day (late alert, holiday): midnight of it enters that day (D-104)
+			}
+			return livetrade.NextOpen(ctx, up, isin, from, time.Now())
 		}
 	}
 	started := time.Now()

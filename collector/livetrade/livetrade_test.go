@@ -59,6 +59,7 @@ func TestSettle(t *testing.T) {
 type fakeStore struct {
 	opened  []store.LiveTrade
 	settled map[int64]string
+	results map[int64]store.Settlement
 }
 
 func (f *fakeStore) ISINFor(_ context.Context, isin, sym, scrip string) (string, error) {
@@ -81,22 +82,56 @@ func (f *fakeStore) UnsettledLiveTrades(context.Context) ([]store.LiveTrade, err
 	}
 	return out, nil
 }
-func (f *fakeStore) SettleLiveTrade(_ context.Context, id int64, _ float64, _ int64, reason string, _ float64, _ int64, _ time.Time) error {
-	f.settled[id] = reason
+func (f *fakeStore) SettleLiveTrade(_ context.Context, id int64, st store.Settlement, _ time.Time) error {
+	f.settled[id] = st.Reason
+	if f.results == nil {
+		f.results = map[int64]store.Settlement{}
+	}
+	f.results[id] = st
+	return nil
+}
+func (f *fakeStore) SetEntryDay(_ context.Context, id int64, d string) error {
+	for i := range f.opened {
+		if f.opened[i].SignalID == id {
+			f.opened[i].EntryDay = d
+		}
+	}
 	return nil
 }
 
 type fakeMarket struct {
 	q       upstox.Quote
 	candles []upstox.Candle
+	byKey   map[string][]upstox.Candle // per instrument; when set, candles is not used
 }
 
 func (m *fakeMarket) QuoteISIN(context.Context, string) (upstox.Quote, error) { return m.q, nil }
-func (m *fakeMarket) Intraday(context.Context, string, int) ([]upstox.Candle, error) {
-	return m.candles, nil
+func (m *fakeMarket) of(key string) []upstox.Candle {
+	if m.byKey != nil {
+		return m.byKey[key]
+	}
+	return m.candles
 }
-func (m *fakeMarket) Minutes(context.Context, string, int, string, string) ([]upstox.Candle, error) {
-	return m.candles, nil
+
+// Intraday returns the candles of the last day that has any (as Upstox returns the latest session).
+func (m *fakeMarket) Intraday(_ context.Context, key string, _ int) ([]upstox.Candle, error) {
+	c := m.of(key)
+	if len(c) == 0 || m.byKey == nil {
+		return c, nil
+	}
+	return onDay(c, c[len(c)-1].T.In(IST).Format(dateFmt)), nil
+}
+func (m *fakeMarket) Minutes(_ context.Context, key string, _ int, from, to string) ([]upstox.Candle, error) {
+	if m.byKey == nil {
+		return m.candles, nil
+	}
+	var out []upstox.Candle
+	for _, c := range m.of(key) {
+		if d := c.T.In(IST).Format(dateFmt); d >= from && d <= to {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 type fakeChats struct {
@@ -213,5 +248,104 @@ func TestNextOpen(t *testing.T) {
 	h.q.TradeTime = mon.Add(10 * time.Hour)
 	if p, exact, _ := NextOpen(ctx, h, "X", fri, mon.Add(10*time.Hour)); p != 103 || !exact {
 		t.Errorf("after weekend: %v %v", p, exact)
+	}
+}
+
+// session builds 5-minute candles from 09:15 on day d, each [open, high, low, close].
+func session(d time.Time, v ...[4]float64) []upstox.Candle {
+	var out []upstox.Candle
+	for i, b := range v {
+		out = append(out, upstox.Candle{T: d.Add(9*time.Hour + 15*time.Minute + time.Duration(5*i)*time.Minute), Open: b[0], High: b[1], Low: b[2], Close: b[3]})
+	}
+	return out
+}
+
+// D-104: an after-hours alert enters at the next session's open and is settled on that session's Upstox
+// 5-minute candles soon after the close, as a reply under its entry.
+func TestNextOpenTrade(t *testing.T) {
+	ctx := context.Background()
+	wed, thu, fri := day.AddDate(0, 0, 1), day.AddDate(0, 0, 2), day.AddDate(0, 0, 3)
+	now := at(18, 40) // Tue
+	st := &fakeStore{settled: map[int64]string{}}
+	mk := &fakeMarket{q: upstox.Quote{Key: "NSE_EQ|INE000X01011", Last: 198}, byKey: map[string][]upstox.Candle{}}
+	ch := &fakeChats{}
+	tr := &Trader{S: st, M: mk, N: ch, Cfg: evaluator.DefaultConfig(), Now: func() time.Time { return now }, Log: log.New(&ch.buf, "", 0)}
+	a := announce.Announcement{Company: "Test Ltd", Source: "BSE", ScripCode: "500000", DisseminatedAt: at(18, 30)}
+
+	if !tr.OpenNext(ctx, 1, a, "up", notify.Ref{ChatID: "up", MessageID: 41}) {
+		t.Fatal("OpenNext refused")
+	}
+	if len(st.opened) != 1 || st.opened[0].Kind != store.KindNextOpen || st.opened[0].EntryDay != "2026-12-09" ||
+		st.opened[0].InstrumentKey != "NSE_EQ|INE000X01011" || st.opened[0].EntryPrice != 0 || ch.alert.MessageID != 41 {
+		t.Fatalf("opened %+v, alert %+v", st.opened, ch.alert)
+	}
+	if !strings.Contains(ch.buf.String(), "📝 PAPER TRADE · BUY Test Ltd (BSE)") {
+		t.Errorf("entry text:\n%s", ch.buf.String())
+	}
+	if (&Trader{S: st, M: mk, N: ch, Cfg: tr.Cfg, Now: tr.Now, Log: tr.Log}).OpenNext(ctx, 9, announce.Announcement{Company: "No Isin"}, "up", notify.Ref{}) {
+		t.Error("a stock without ISIN must fall back (false)")
+	}
+
+	// Wednesday: opens at 200, reaches the +2.5% target (205) in the second bar.
+	mk.byKey[IndexKey] = session(wed, [4]float64{1, 1, 1, 1})
+	mk.byKey["NSE_EQ|INE000X01011"] = session(wed, [4]float64{200, 201, 199, 200.5}, [4]float64{200.5, 205.5, 200, 205})
+	now = wed.Add(15 * time.Hour)
+	tr.SettleDue(ctx)
+	if len(st.settled) != 0 {
+		t.Fatal("settled before the close")
+	}
+	now = wed.Add(15*time.Hour + 40*time.Minute)
+	tr.SettleDue(ctx)
+	r := st.results[1]
+	if st.settled[1] != "target" || r.Entry != 200 || r.EntryMs != wed.Add(9*time.Hour+15*time.Minute).UnixMilli() || math.Abs(r.Exit-205) > 1e-9 {
+		t.Fatalf("settled %v %+v", st.settled, r)
+	}
+	if !strings.Contains(ch.buf.String(), "✅ WIN · BUY Test Ltd (BSE)\nhit the profit target at 09 Dec 09:25: Rs 200.00 → Rs 205.00") {
+		t.Errorf("result text:\n%s", ch.buf.String())
+	}
+
+	// Thursday is a holiday (no Nifty candles today): the entry moves to Friday, nothing is settled.
+	st.opened = append(st.opened, store.LiveTrade{SignalID: 2, Kind: store.KindNextOpen, EntryDay: "2026-12-10", Direction: "down", InstrumentKey: "NSE_EQ|INE000X01011"})
+	now = thu.Add(16 * time.Hour)
+	tr.SettleDue(ctx)
+	if st.opened[1].EntryDay != "2026-12-11" || st.settled[2] != "" {
+		t.Fatalf("holiday: entry day %s, settled %q", st.opened[1].EntryDay, st.settled[2])
+	}
+	// Friday: Nifty trades but the stock does not: not traded.
+	mk.byKey[IndexKey] = append(mk.byKey[IndexKey], session(fri, [4]float64{1, 1, 1, 1})...)
+	now = fri.Add(16 * time.Hour)
+	tr.SettleDue(ctx)
+	if st.settled[2] != "not_traded" || !strings.Contains(ch.buf.String(), "⚪ NOT TRADED · SHORT Test Ltd (BSE)") {
+		t.Fatalf("not traded: %q\n%s", st.settled[2], ch.buf.String())
+	}
+
+	// Saturday entry day moves to Sunday without asking Upstox.
+	sat := day.AddDate(0, 0, 4)
+	st.opened = append(st.opened, store.LiveTrade{SignalID: 3, Kind: store.KindNextOpen, EntryDay: "2026-12-12", Direction: "up", InstrumentKey: "K3"})
+	now = sat.Add(16 * time.Hour)
+	tr.SettleDue(ctx)
+	if st.opened[2].EntryDay != "2026-12-13" {
+		t.Fatalf("weekend: entry day %s", st.opened[2].EntryDay)
+	}
+
+	// Runner was down on the entry day (Wednesday): settled on Friday from the published past session.
+	st.opened = append(st.opened, store.LiveTrade{SignalID: 4, Kind: store.KindNextOpen, EntryDay: "2026-12-09", Direction: "down", InstrumentKey: "K4"})
+	mk.byKey["K4"] = session(wed, [4]float64{100, 100.5, 99, 99.5}, [4]float64{99.5, 102, 99, 101})
+	now = fri.Add(16 * time.Hour)
+	tr.SettleDue(ctx)
+	if r := st.results[4]; st.settled[4] != "stop" || r.Entry != 100 || math.Abs(r.Exit-101.5) > 1e-9 {
+		t.Fatalf("missed session: %q %+v", st.settled[4], st.results[4])
+	}
+}
+
+// A late alert (runner behind) never enters at an open that already happened.
+func TestNextOpenLateAlert(t *testing.T) {
+	now := day.AddDate(0, 0, 1).Add(10 * time.Hour) // Wed 10:00
+	st := &fakeStore{settled: map[int64]string{}}
+	ch := &fakeChats{}
+	tr := &Trader{S: st, M: &fakeMarket{q: upstox.Quote{Key: "K"}}, N: ch, Cfg: evaluator.DefaultConfig(), Now: func() time.Time { return now }, Log: log.New(&ch.buf, "", 0)}
+	tr.OpenNext(context.Background(), 1, announce.Announcement{ScripCode: "500000", DisseminatedAt: at(18, 30)}, "up", notify.Ref{})
+	if len(st.opened) != 1 || st.opened[0].EntryDay != "2026-12-10" {
+		t.Fatalf("opened %+v, want entry day Thursday", st.opened)
 	}
 }

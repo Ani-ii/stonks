@@ -1,7 +1,8 @@
-// Package livetrade runs live paper trades for alerts sent during market hours (D-101). Entry is the Upstox
-// live price when the alert goes out; the exit is the profit target, the stop-loss or the same day's close,
-// judged on 5-minute candles after the entry. Paper only: no order is ever placed (the Upstox token is
-// read-only and cannot trade).
+// Package livetrade runs the paper trades on Upstox prices. Live trades (D-101), for alerts sent during
+// market hours, enter at the Upstox live price when the alert goes out. Next-open trades (D-104), for alerts
+// outside market hours, enter at the open of the next session. Both exit at the profit target, the
+// stop-loss or that day's close, judged on 5-minute candles, and are settled soon after the close.
+// Paper only: no order is ever placed (the Upstox token is read-only and cannot trade).
 package livetrade
 
 import (
@@ -27,7 +28,8 @@ type Store interface {
 	ISINFor(ctx context.Context, isin, symbol, scrip string) (string, error)
 	OpenLiveTrade(ctx context.Context, t store.LiveTrade) error
 	UnsettledLiveTrades(ctx context.Context) ([]store.LiveTrade, error)
-	SettleLiveTrade(ctx context.Context, signalID int64, exitPrice float64, exitMs int64, reason string, tradePct float64, resultMsgID int64, now time.Time) error
+	SettleLiveTrade(ctx context.Context, signalID int64, st store.Settlement, now time.Time) error
+	SetEntryDay(ctx context.Context, signalID int64, day string) error
 }
 
 type Market interface {
@@ -92,7 +94,53 @@ func (t *Trader) Open(ctx context.Context, signalID int64, a announce.Announceme
 	}
 }
 
-// SettleDue judges every open live trade whose session has closed and replies with the result.
+// OpenNext posts the entry of a next-open paper trade (D-104) for an UP/DOWN alert sent outside market
+// hours, as a reply to that alert, and records it for settlement on Upstox prices. ok is false when the
+// stock cannot be found on Upstox (no ISIN, no quote) or no trades chat is configured; the caller may then
+// use the end-of-day path (D-098).
+func (t *Trader) OpenNext(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref) (ok bool) {
+	if direction != "up" && direction != "down" {
+		return false
+	}
+	isin, err := t.S.ISINFor(ctx, a.ISIN, a.Symbol, a.ScripCode)
+	if err != nil || isin == "" {
+		t.Log.Printf("next-open trade #%d: no ISIN (%v)", signalID, err)
+		return false
+	}
+	q, err := t.M.QuoteISIN(ctx, isin)
+	if err != nil || q.Key == "" {
+		t.Log.Printf("next-open trade #%d: quote: %v", signalID, err)
+		return false
+	}
+	now := t.Now()
+	// The entry is the open of a session that starts after both the filing and this message: a late alert
+	// (runner behind) must not enter at an open that has already happened.
+	day := EntryDay(a.DisseminatedAt)
+	if d := EntryDay(now); d.After(day) {
+		day = d
+	}
+	text := report.FormatTradeEntry(a.Company, a.Source, direction, a.DisseminatedAt, t.Cfg)
+	id, chatID, sent, err := t.N.Trade(ctx, text, alert)
+	if !sent {
+		return false
+	}
+	if err != nil {
+		t.Log.Printf("ERROR sending next-open trade for #%d: %v", signalID, err)
+		return true // the alert went out; a failed send is not retried (as D-098)
+	}
+	if err := t.S.OpenLiveTrade(ctx, store.LiveTrade{SignalID: signalID, Kind: store.KindNextOpen, EntryDay: day.Format(dateFmt),
+		Direction: direction, InstrumentKey: q.Key, EntryMs: now.UnixMilli(), ChatID: chatID, MessageID: id}); err != nil {
+		t.Log.Printf("ERROR saving next-open trade for #%d: %v", signalID, err)
+	}
+	return true
+}
+
+const dateFmt = "2006-01-02"
+
+// IndexKey is the Nifty 50 on Upstox: a weekday without index candles was an exchange holiday.
+const IndexKey = "NSE_INDEX|Nifty 50"
+
+// SettleDue judges every open trade whose session has closed and replies with the result under its entry.
 func (t *Trader) SettleDue(ctx context.Context) {
 	trades, err := t.S.UnsettledLiveTrades(ctx)
 	if err != nil {
@@ -101,27 +149,22 @@ func (t *Trader) SettleDue(ctx context.Context) {
 	}
 	now := t.Now()
 	for _, lt := range trades {
-		entryAt := time.UnixMilli(lt.EntryMs).In(IST)
-		day := entryAt.Format("2006-01-02")
-		closeAt := time.Date(entryAt.Year(), entryAt.Month(), entryAt.Day(), 15, 35, 0, 0, IST)
-		if now.Before(closeAt) {
-			continue
-		}
-		var candles []upstox.Candle
-		if now.In(IST).Format("2006-01-02") == day {
-			candles, err = t.M.Intraday(ctx, lt.InstrumentKey, 5)
+		var st store.Settlement
+		var exitAt time.Time
+		var done bool
+		if lt.Kind == store.KindNextOpen {
+			st, exitAt, done = t.settleNextOpen(ctx, lt, now)
 		} else {
-			candles, err = t.M.Minutes(ctx, lt.InstrumentKey, 5, day, day)
+			st, exitAt, done = t.settleLive(ctx, lt, now)
 		}
-		if err != nil {
-			t.Log.Printf("live trade #%d: candles: %v (will retry)", lt.SignalID, err)
+		if !done {
 			continue
 		}
-		r := Settle(candles, entryAt, lt.EntryPrice, lt.Direction, t.Cfg)
-		if r.Reason == "no_data" && now.Sub(closeAt) < 72*time.Hour {
-			continue // Upstox may publish the past session later; give it three days
+		entry := lt.EntryPrice
+		if st.Entry > 0 {
+			entry = st.Entry
 		}
-		text := report.FormatLiveResult(lt.Company, lt.Source, lt.Direction, lt.EntryPrice, r.Exit, r.ExitAt, r.Reason, r.Pct)
+		text := report.FormatLiveResult(lt.Kind, lt.Company, lt.Source, lt.Direction, entry, st.Exit, exitAt, st.Reason, st.TradePct)
 		var msgID int64
 		if s, found := t.N.ForChat(lt.ChatID); found {
 			msgID, err = s.Reply(ctx, text, lt.MessageID)
@@ -129,13 +172,146 @@ func (t *Trader) SettleDue(ctx context.Context) {
 			msgID, err = s.Send(ctx, text)
 		}
 		if err != nil {
-			t.Log.Printf("ERROR sending live trade result for #%d: %v", lt.SignalID, err)
+			t.Log.Printf("ERROR sending trade result for #%d: %v", lt.SignalID, err)
 			continue
 		}
-		if err := t.S.SettleLiveTrade(ctx, lt.SignalID, r.Exit, r.ExitAt.UnixMilli(), r.Reason, r.Pct, msgID, now); err != nil {
-			t.Log.Printf("ERROR saving live trade result for #%d: %v", lt.SignalID, err)
+		st.ResultMsgID = msgID
+		if err := t.S.SettleLiveTrade(ctx, lt.SignalID, st, now); err != nil {
+			t.Log.Printf("ERROR saving trade result for #%d: %v", lt.SignalID, err)
 		}
 	}
+}
+
+// settleLive judges a live trade once its session has closed (D-101).
+func (t *Trader) settleLive(ctx context.Context, lt store.LiveTrade, now time.Time) (store.Settlement, time.Time, bool) {
+	entryAt := time.UnixMilli(lt.EntryMs).In(IST)
+	day := entryAt.Format(dateFmt)
+	closeAt := time.Date(entryAt.Year(), entryAt.Month(), entryAt.Day(), 15, 35, 0, 0, IST)
+	if now.Before(closeAt) {
+		return store.Settlement{}, time.Time{}, false
+	}
+	var candles []upstox.Candle
+	var err error
+	if now.In(IST).Format(dateFmt) == day {
+		candles, err = t.M.Intraday(ctx, lt.InstrumentKey, 5)
+	} else {
+		candles, err = t.M.Minutes(ctx, lt.InstrumentKey, 5, day, day)
+	}
+	if err != nil {
+		t.Log.Printf("live trade #%d: candles: %v (will retry)", lt.SignalID, err)
+		return store.Settlement{}, time.Time{}, false
+	}
+	r := Settle(candles, entryAt, lt.EntryPrice, lt.Direction, t.Cfg)
+	if r.Reason == "no_data" && now.Sub(closeAt) < 72*time.Hour {
+		return store.Settlement{}, time.Time{}, false // Upstox may publish the past session later; give it three days
+	}
+	return r.settlement(), r.ExitAt, true
+}
+
+// settleNextOpen judges a next-open trade (D-104) after the close of its entry session: the first session
+// from entry_day. Normally that is today, read from today's candles at ~15:35. A weekday without Nifty
+// candles was a holiday: entry_day moves on. If the runner missed the session (it was down), the past
+// days are read once Upstox has published them (up to three days), else the trade ends as no_data.
+func (t *Trader) settleNextOpen(ctx context.Context, lt store.LiveTrade, now time.Time) (store.Settlement, time.Time, bool) {
+	first, err := time.ParseInLocation(dateFmt, lt.EntryDay, IST)
+	if err != nil {
+		t.Log.Printf("next-open trade #%d: bad entry day %q", lt.SignalID, lt.EntryDay)
+		return store.Settlement{Reason: "no_data"}, time.Time{}, true
+	}
+	n := now.In(IST)
+	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, IST)
+	if first.After(today) {
+		return store.Settlement{}, time.Time{}, false
+	}
+	missed := false
+	for d := first; d.Before(today); d = d.AddDate(0, 0, 1) {
+		if wd := d.Weekday(); wd != time.Saturday && wd != time.Sunday {
+			missed = true
+			break
+		}
+	}
+	if missed {
+		from, to := first.Format(dateFmt), today.AddDate(0, 0, -1).Format(dateFmt)
+		idx, err := t.M.Minutes(ctx, IndexKey, 5, from, to)
+		if err != nil {
+			t.Log.Printf("next-open trade #%d: index candles: %v (will retry)", lt.SignalID, err)
+			return store.Settlement{}, time.Time{}, false
+		}
+		if len(idx) == 0 {
+			if now.Sub(first) < 4*24*time.Hour {
+				return store.Settlement{}, time.Time{}, false // not published yet
+			}
+			return store.Settlement{Reason: "no_data"}, time.Time{}, true
+		}
+		day := idx[0].T.In(IST).Format(dateFmt)
+		candles, err := t.M.Minutes(ctx, lt.InstrumentKey, 5, day, day)
+		if err != nil {
+			t.Log.Printf("next-open trade #%d: candles: %v (will retry)", lt.SignalID, err)
+			return store.Settlement{}, time.Time{}, false
+		}
+		return t.judgeSession(lt, candles, day)
+	}
+	next := today.AddDate(0, 0, 1).Format(dateFmt)
+	if wd := today.Weekday(); wd == time.Saturday || wd == time.Sunday {
+		if err := t.S.SetEntryDay(ctx, lt.SignalID, next); err != nil {
+			t.Log.Printf("ERROR moving next-open trade #%d to %s: %v", lt.SignalID, next, err)
+		}
+		return store.Settlement{}, time.Time{}, false
+	}
+	if n.Before(today.Add(15*time.Hour + 35*time.Minute)) {
+		return store.Settlement{}, time.Time{}, false
+	}
+	day := today.Format(dateFmt)
+	idx, err := t.M.Intraday(ctx, IndexKey, 5)
+	if err != nil {
+		t.Log.Printf("next-open trade #%d: index candles: %v (will retry)", lt.SignalID, err)
+		return store.Settlement{}, time.Time{}, false
+	}
+	if len(onDay(idx, day)) == 0 {
+		// No session today (exchange holiday): the entry is the next session.
+		if err := t.S.SetEntryDay(ctx, lt.SignalID, next); err != nil {
+			t.Log.Printf("ERROR moving next-open trade #%d to %s: %v", lt.SignalID, next, err)
+		}
+		return store.Settlement{}, time.Time{}, false
+	}
+	candles, err := t.M.Intraday(ctx, lt.InstrumentKey, 5)
+	if err != nil {
+		t.Log.Printf("next-open trade #%d: candles: %v (will retry)", lt.SignalID, err)
+		return store.Settlement{}, time.Time{}, false
+	}
+	return t.judgeSession(lt, candles, day)
+}
+
+// judgeSession settles a next-open trade on the 5-minute candles of its entry session (day): entry at the
+// first candle's open. A stock with no candles while the market was open did not trade that day.
+func (t *Trader) judgeSession(lt store.LiveTrade, candles []upstox.Candle, day string) (store.Settlement, time.Time, bool) {
+	c := onDay(candles, day)
+	if len(c) == 0 || c[0].Open <= 0 {
+		return store.Settlement{Reason: "not_traded"}, time.Time{}, true
+	}
+	r := Settle(c, c[0].T, c[0].Open, lt.Direction, t.Cfg)
+	st := r.settlement()
+	st.Entry, st.EntryMs = c[0].Open, c[0].T.UnixMilli()
+	return st, r.ExitAt, true
+}
+
+// onDay keeps the candles of one IST day.
+func onDay(candles []upstox.Candle, day string) []upstox.Candle {
+	var out []upstox.Candle
+	for _, c := range candles {
+		if c.T.In(IST).Format(dateFmt) == day {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (r Result) settlement() store.Settlement {
+	st := store.Settlement{Exit: r.Exit, Reason: r.Reason, TradePct: r.Pct}
+	if !r.ExitAt.IsZero() {
+		st.ExitMs = r.ExitAt.UnixMilli()
+	}
+	return st
 }
 
 type Result struct {

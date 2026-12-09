@@ -158,7 +158,11 @@ func main() {
 		if err != nil {
 			log.Fatalf("digest: %v", err)
 		}
-		text := report.FormatDigest(report.Digest{Day: now, Model: *model, Signals: sigs, ScoredN: n, ScoredHits: hits, Card: card})
+		trades, err := ev.ClosedTrades(ctx, *model)
+		if err != nil {
+			log.Fatalf("digest: %v", err)
+		}
+		text := report.FormatDigest(report.Digest{Day: now, Model: *model, Signals: sigs, ScoredN: n, ScoredHits: hits, Card: card, Trades: trades})
 		var dst notify.Sender = notify.Printer{W: os.Stdout}
 		if out != nil {
 			dst = out.Main.S

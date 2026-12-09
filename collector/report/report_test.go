@@ -80,3 +80,31 @@ func TestPaperTradeMessages(t *testing.T) {
 	none := FormatTradeResult(store.VerdictRow{Company: "C", Source: "NSE", Direction: "UP", Status: "ILLIQUID"})
 	has(t, none, "⚪ NOT TRADED · BUY C (NSE)\nToo little trading")
 }
+
+// D-104: the digest and /stats count the posted paper trades as settled, not the scorecard's daily-bar trades.
+func TestTradeRecordInDigestAndStats(t *testing.T) {
+	day := time.Date(2026, 12, 10, 23, 55, 0, 0, time.UTC)
+	recent, old := day.Add(-2*time.Hour).UnixMilli(), day.Add(-72*time.Hour).UnixMilli()
+	trades := []store.ClosedTrade{
+		{Direction: "UP", Traded: true, TradePct: 2.2, SettledMs: recent},
+		{Direction: "DOWN", Traded: true, TradePct: -1.8, SettledMs: recent, Live: true},
+		{Direction: "UP", Traded: true, TradePct: 1.0, SettledMs: old, EOD: true},
+		{Direction: "UP", SettledMs: recent}, // not traded
+	}
+	card := evaluator.BuildCard([]evaluator.ScoredRow{
+		{SignalID: 1, CompanyKey: "a", EntryDate: "2026-11-30", Status: "OK", Bucket: "after_close", Direction: "UP", Label: "UP", Hit: true, ExitReason: "target", TradePct: 9},
+	})
+	out := FormatDigest(Digest{Day: day, Model: "m", Card: card, Trades: trades})
+	has(t, out, "Paper trades (as posted and settled)", "Settled in 24 h: 2, won 50%, avg +0.2% after costs",
+		"All time: 3, won 67%, avg +0.5% after costs", "🟢 BUY 2, won 100%, avg +1.6% · 🔴 SHORT 1, won 0%, avg -1.8%",
+		"incl. 1 settled on end-of-day prices (before D-104)", "Called right: 100% of 1")
+	if strings.Contains(out, "+9.0") || strings.Contains(out, "+9%") {
+		t.Errorf("scorecard trades must not appear in the digest:\n%s", out)
+	}
+	stats := FormatTradeStats(trades, 1, card)
+	has(t, stats, "Closed 3 · won 2 (67%) · avg +0.5% after costs", "⚡ live intraday 1, won 0%, avg -1.8%",
+		"settled on end-of-day prices (before D-104) 1, won 100%, avg +1.0%", "Not traded: 1 · Open: 1",
+		"Calls checked against the market (all time)\nright 100% of 1 (always UP would get 100%)")
+	none := FormatDigest(Digest{Day: day, Model: "m", Card: evaluator.BuildCard(nil), Trades: trades[3:]})
+	has(t, none, "none closed yet (not traded: 1)")
+}

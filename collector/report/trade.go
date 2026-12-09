@@ -63,7 +63,7 @@ var sideIcon = map[string]string{"UP": "🟢 BUY", "DOWN": "🔴 SHORT"}
 // the levels are an estimate from the latest price (marked ≈).
 func FormatOpenTrades(open []store.OpenTrade, cfg evaluator.Config) string {
 	if len(open) == 0 {
-		return "📂 No open paper trades.\nAfter-hours UP/DOWN alerts enter at the next open (result after the evening scoring run); market-hours alerts enter live and exit by that day's close (D-101)."
+		return "📂 No open paper trades.\nAfter-hours UP/DOWN alerts enter at the next open; market-hours alerts enter live. Both exit by that day's close, and the result is posted soon after it (D-101, D-104)."
 	}
 	ist := time.FixedZone("IST", 5*3600+1800)
 	var b strings.Builder
@@ -77,6 +77,8 @@ func FormatOpenTrades(open []store.OpenTrade, cfg evaluator.Config) string {
 		switch {
 		case t.Live:
 			state = "⚡ live, exits by today's close"
+		case t.Upstox:
+			state = "result after its entry day's close (~15:35)"
 		case t.Status == "":
 		case t.Status == evaluator.StatusNoPrices:
 			state = "waiting for price files"
@@ -100,77 +102,107 @@ func FormatOpenTrades(open []store.OpenTrade, cfg evaluator.Config) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// FormatTradeStats answers /stats (D-099): the record of trades posted in the trades group, then the
-// all-time scorecard trades (which include signals from before the group existed).
+// TradeTally sums posted paper trades that were actually traded.
+type TradeTally struct {
+	N, Wins int
+	Sum     float64
+}
+
+func (a *TradeTally) add(pct float64) {
+	a.N++
+	a.Sum += pct
+	if pct > 0 {
+		a.Wins++
+	}
+}
+
+// Avg is the mean return after costs.
+func (a TradeTally) Avg() float64 {
+	if a.N == 0 {
+		return 0
+	}
+	return a.Sum / float64(a.N)
+}
+
+func (a TradeTally) String() string {
+	return fmt.Sprintf("%d, won %s, avg %+.1f%% after costs", a.N, pct(a.Wins, a.N), a.Avg())
+}
+
+// TradeRecord splits posted paper-trade results (D-104: settled on Upstox prices; older ones on end-of-day
+// prices, EOD) into tallies. sinceMs > 0 also tallies the results posted since then.
+type TradeRecord struct {
+	All, Live, EOD, Recent TradeTally
+	ByDir                  map[string]*TradeTally
+	NotTraded              int
+}
+
+func Tally(closed []store.ClosedTrade, sinceMs int64) TradeRecord {
+	r := TradeRecord{ByDir: map[string]*TradeTally{"UP": {}, "DOWN": {}}}
+	for _, t := range closed {
+		if !t.Traded {
+			r.NotTraded++
+			continue
+		}
+		r.All.add(t.TradePct)
+		if d := r.ByDir[t.Direction]; d != nil {
+			d.add(t.TradePct)
+		}
+		if t.Live {
+			r.Live.add(t.TradePct)
+		}
+		if t.EOD {
+			r.EOD.add(t.TradePct)
+		}
+		if sinceMs > 0 && t.SettledMs >= sinceMs {
+			r.Recent.add(t.TradePct)
+		}
+	}
+	return r
+}
+
+// dirs is "🟢 BUY n, won x%, avg y% · 🔴 SHORT ...".
+func (r TradeRecord) dirs() string {
+	var parts []string
+	for _, d := range []string{"UP", "DOWN"} {
+		if a := r.ByDir[d]; a.N > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d, won %s, avg %+.1f%%", sideIcon[d], a.N, pct(a.Wins, a.N), a.Avg()))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// FormatTradeStats answers /stats (D-099, D-104): the record of the paper trades posted in the trades
+// group, as settled (on Upstox prices since D-104), then how often the calls were right against the market
+// (end-of-day scoring vs Nifty 50, all time).
 func FormatTradeStats(closed []store.ClosedTrade, open int, card evaluator.Card) string {
 	var b strings.Builder
 	b.WriteString("📈 Paper trades posted here\n")
-	type agg struct {
-		n, wins int
-		sum     float64
-	}
-	all, per, live, notTraded := agg{}, map[string]*agg{"UP": {}, "DOWN": {}}, agg{}, 0
-	for _, t := range closed {
-		if !t.Traded {
-			notTraded++
-			continue
-		}
-		group := []*agg{&all, per[t.Direction]}
-		if t.Live {
-			group = append(group, &live)
-		}
-		for _, a := range group {
-			if a == nil {
-				continue
-			}
-			a.n++
-			a.sum += t.TradePct
-			if t.TradePct > 0 {
-				a.wins++
-			}
-		}
-	}
-	if all.n == 0 {
+	r := Tally(closed, 0)
+	if r.All.N == 0 {
 		b.WriteString("Closed: none yet\n")
 	} else {
-		fmt.Fprintf(&b, "Closed %d · won %d (%s) · avg %+.1f%% after costs\n", all.n, all.wins, pct(all.wins, all.n), all.sum/float64(all.n))
-		var parts []string
-		for _, d := range []string{"UP", "DOWN"} {
-			if a := per[d]; a.n > 0 {
-				parts = append(parts, fmt.Sprintf("%s %d, won %s, avg %+.1f%%", sideIcon[d], a.n, pct(a.wins, a.n), a.sum/float64(a.n)))
-			}
+		fmt.Fprintf(&b, "Closed %d · won %d (%s) · avg %+.1f%% after costs\n", r.All.N, r.All.Wins, pct(r.All.Wins, r.All.N), r.All.Avg())
+		fmt.Fprintf(&b, "  %s\n", r.dirs())
+		if r.Live.N > 0 {
+			fmt.Fprintf(&b, "  ⚡ live intraday %d, won %s, avg %+.1f%%\n", r.Live.N, pct(r.Live.Wins, r.Live.N), r.Live.Avg())
 		}
-		fmt.Fprintf(&b, "  %s\n", strings.Join(parts, " · "))
-		if live.n > 0 {
-			fmt.Fprintf(&b, "  ⚡ live intraday %d, won %s, avg %+.1f%%\n", live.n, pct(live.wins, live.n), live.sum/float64(live.n))
+		if r.EOD.N > 0 {
+			fmt.Fprintf(&b, "  settled on end-of-day prices (before D-104) %d, won %s, avg %+.1f%%\n", r.EOD.N, pct(r.EOD.Wins, r.EOD.N), r.EOD.Avg())
 		}
 	}
-	fmt.Fprintf(&b, "Not traded: %d · Open: %d (/open)\n", notTraded, open)
+	fmt.Fprintf(&b, "Not traded: %d · Open: %d (/open)\n", r.NotTraded, open)
 
-	b.WriteString("\nAll scored UP/DOWN signals (all time)\n")
-	trades, wins, sum := 0, 0, 0.0
-	if len(card.Groups) > 0 {
-		trades, wins, sum = tradeTotals(card.Groups[0])
-	}
-	if trades == 0 {
-		b.WriteString("none yet\n")
+	b.WriteString("\nCalls checked against the market (all time)\n")
+	if len(card.Groups) == 0 || card.Groups[0].N == 0 {
+		b.WriteString("none scored yet\n")
 	} else {
-		fmt.Fprintf(&b, "%d trades · won %s · avg %+.1f%% after costs\n", trades, pct(wins, trades), sum/float64(trades))
+		g := card.Groups[0]
+		fmt.Fprintf(&b, "right %s of %d (always UP would get %s)\n", pct(g.Hits, g.N), g.N, pct(g.Labels["UP"], g.N))
 	}
-	if all.n < 100 && trades < 100 {
+	if r.All.N < 100 {
 		b.WriteString("Under 100 trades: anecdotes, not evidence.")
 	}
 	return strings.TrimRight(b.String(), "\n")
-}
-
-// tradeTotals sums the paper trades of a scorecard group over all directions.
-func tradeTotals(g evaluator.Group) (trades, wins int, sum float64) {
-	for _, l := range g.ByDir {
-		trades += l.Trades
-		wins += l.Wins
-		sum += l.SumTradePct
-	}
-	return
 }
 
 // FormatLiveEntry is the live paper-trade entry for an alert sent during market hours (D-101).
@@ -188,14 +220,22 @@ func FormatLiveEntry(company, source, direction string, entry float64, at time.T
 	return b.String()
 }
 
-// FormatLiveResult is the reply under a live paper-trade entry after the close.
-func FormatLiveResult(company, source, direction string, entry, exit float64, exitAt time.Time, reason string, pctAfterCosts float64) string {
+// FormatLiveResult is the reply under a paper-trade entry settled on Upstox prices: a live trade (kind
+// "live", D-101) or a next-open trade (kind "next_open", D-104).
+func FormatLiveResult(kind, company, source, direction string, entry, exit float64, exitAt time.Time, reason string, pctAfterCosts float64) string {
 	side := "BUY"
 	if strings.EqualFold(direction, "down") {
 		side = "SHORT"
 	}
-	if reason == "no_data" {
-		return fmt.Sprintf("⚪ NOT JUDGED · %s %s (%s)\nNo intraday prices after the entry; not counted.", side, company, source)
+	tag := "⚡ "
+	if kind == store.KindNextOpen {
+		tag = ""
+	}
+	switch reason {
+	case "no_data":
+		return fmt.Sprintf("⚪ NOT JUDGED · %s%s %s (%s)\nNo intraday prices for the session; not counted.", tag, side, company, source)
+	case "not_traded":
+		return fmt.Sprintf("⚪ NOT TRADED · %s%s %s (%s)\nThe stock did not trade in the entry session; not counted.", tag, side, company, source)
 	}
 	mark := "❌ LOSS"
 	if pctAfterCosts > 0 {
@@ -211,8 +251,12 @@ func FormatLiveResult(company, source, direction string, entry, exit float64, ex
 		how = reason
 	}
 	ist := exitAt.In(time.FixedZone("IST", 5*3600+1800))
-	return fmt.Sprintf("%s · ⚡ %s %s (%s)\n%s at %s: Rs %s → Rs %s, %+.1f%% after costs",
-		mark, side, company, source, how, ist.Format("15:04"), money(entry), money(exit), pctAfterCosts)
+	when := ist.Format("15:04")
+	if kind == store.KindNextOpen {
+		when = ist.Format("02 Jan 15:04") // entered at that day's open
+	}
+	return fmt.Sprintf("%s · %s%s %s (%s)\n%s at %s: Rs %s → Rs %s, %+.1f%% after costs",
+		mark, tag, side, company, source, how, when, money(entry), money(exit), pctAfterCosts)
 }
 
 func money(v float64) string {

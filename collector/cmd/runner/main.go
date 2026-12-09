@@ -57,7 +57,7 @@ func main() {
 	preMove := flag.Bool("premove", true, "add an 'already moved?' line (1/5/20-day move, 20-day range) to alerts; keeps daily price files synced")
 	priceEvery := flag.Duration("price-sync", 30*time.Minute, "how often to download new daily price files (with -premove)")
 	useCharts := flag.Bool("charts", true, "post a price chart under each alert (needs UPSTOX_ANALYTICS_TOKEN)")
-	liveTrades := flag.Bool("live-trades", true, "live paper trades for alerts in market hours (needs UPSTOX_ANALYTICS_TOKEN and a trades chat)")
+	liveTrades := flag.Bool("live-trades", true, "paper trades on Upstox prices: live in market hours, next-open otherwise (needs UPSTOX_ANALYTICS_TOKEN and a trades chat)")
 	tryChart := flag.String("try-chart", "", "draw the chart for this ISIN to /tmp/stonks-chart.png and exit (test)")
 	flag.Parse()
 
@@ -197,6 +197,7 @@ func main() {
 		if rt, ok := notifier.(*notify.Router); ok && *liveTrades && rt.Trades != nil {
 			tr := &livetrade.Trader{S: lst, M: up, N: rt, Cfg: evaluator.DefaultConfig(), Now: time.Now, Log: logger}
 			r.LiveTrade = tr.Open
+			r.NextOpenTrade = tr.OpenNext
 			go func() {
 				for {
 					tr.SettleDue(ctx)
