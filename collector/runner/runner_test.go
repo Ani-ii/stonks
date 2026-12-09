@@ -14,6 +14,7 @@ import (
 	"stonks/analyzer"
 	"stonks/announce"
 	"stonks/attach"
+	"stonks/notify"
 	"stonks/store"
 )
 
@@ -131,8 +132,9 @@ func sig(dir string, conf float64, mat string) analyzer.Signal {
 type fakeNotifier struct {
 	msgs     []string
 	trades   []string
-	photos   []string // "chat/replyTo"
-	tradesOn bool     // a trades chat is configured
+	tradeRef []notify.Ref // the alert each paper trade replied to
+	photos   []string     // "chat/replyTo"
+	tradesOn bool         // a trades chat is configured
 	err      error
 }
 
@@ -144,11 +146,12 @@ func (n *fakeNotifier) Alert(_ context.Context, dir, t string) (int64, string, e
 	return 1, "chat-" + dir, nil
 }
 
-func (n *fakeNotifier) Trade(_ context.Context, t string) (int64, string, bool, error) {
+func (n *fakeNotifier) Trade(_ context.Context, t string, alert notify.Ref) (int64, string, bool, error) {
 	if !n.tradesOn {
 		return 0, "", false, nil
 	}
 	n.trades = append(n.trades, t)
+	n.tradeRef = append(n.tradeRef, alert)
 	return 2, "chat-trades", true, nil
 }
 
@@ -453,6 +456,11 @@ func TestAlertRoutingAndPaperTrades(t *testing.T) {
 	if _, ok := f.trades[byCompany["Midday Ltd"]]; ok {
 		t.Error("market-hours filing got a paper trade")
 	}
+	for i, ref := range n.tradeRef {
+		if ref.MessageID != 1 || (ref.ChatID != "chat-up" && ref.ChatID != "chat-down") {
+			t.Errorf("paper trade %d replies to %+v, want message 1 of its alert's chat", i, ref)
+		}
+	}
 	joined := strings.Join(n.trades, "\n")
 	if !strings.Contains(joined, "📝 PAPER TRADE · BUY Up Ltd (BSE)") || !strings.Contains(joined, "SHORT Down Ltd") ||
 		!strings.Contains(joined, "Target −2.5% · Stop-loss +1.5%") {
@@ -480,15 +488,15 @@ func TestChartAndLiveTrade(t *testing.T) {
 	r.Now = func() time.Time { return t0.Add(-8*time.Hour + 2*time.Minute) } // 12:02 IST Thursday
 	r.Chart = func(context.Context, announce.Announcement) ([]byte, error) { return []byte("png!"), nil }
 	var live []string
-	r.LiveTrade = func(_ context.Context, id int64, a announce.Announcement, dir string) {
-		live = append(live, fmt.Sprintf("%d %s %s", id, a.Company, dir))
+	r.LiveTrade = func(_ context.Context, id int64, a announce.Announcement, dir string, alert notify.Ref) {
+		live = append(live, fmt.Sprintf("%d %s %s %s/%d", id, a.Company, dir, alert.ChatID, alert.MessageID))
 	}
 	f.add(filing("BSE", "3", "Midday Ltd", "Result", "Financial Results", -8*time.Hour)) // 12:00 IST
 	r.Step(context.Background())
 	if len(n.msgs) != 1 || len(n.photos) != 1 || n.photos[0] != "chat-up/1/4" {
 		t.Fatalf("alerts=%d photos=%v, want one chart replying to message 1 in chat-up", len(n.msgs), n.photos)
 	}
-	if len(live) != 1 || !strings.Contains(live[0], "Midday Ltd up") || len(n.trades) != 0 {
+	if len(live) != 1 || !strings.Contains(live[0], "Midday Ltd up chat-up/1") || len(n.trades) != 0 {
 		t.Fatalf("live=%v daily trades=%v: want one live trade and no next-open trade", live, n.trades)
 	}
 
@@ -498,7 +506,7 @@ func TestChartAndLiveTrade(t *testing.T) {
 	r2.N = n2
 	r2.Cfg.Since = 48 * time.Hour
 	called := false
-	r2.LiveTrade = func(context.Context, int64, announce.Announcement, string) { called = true }
+	r2.LiveTrade = func(context.Context, int64, announce.Announcement, string, notify.Ref) { called = true }
 	f2.add(filing("BSE", "3", "Midday Ltd", "Result", "Financial Results", -8*time.Hour))
 	r2.Step(context.Background()) // r2.Now is 20:10 IST
 	if called || len(n2.photos) != 0 {

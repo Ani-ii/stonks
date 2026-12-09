@@ -28,7 +28,7 @@ func TestLiveTrades(t *testing.T) {
 		t.Fatal(err)
 	}
 	open, err := e.OpenTrades(ctx, "")
-	if err != nil || len(open) != 1 || !open[0].Live {
+	if err != nil || len(open) != 1 || !open[0].Live || open[0].Entry != 100 || !open[0].EntryExact {
 		t.Fatalf("open %+v %v", open, err)
 	}
 	u, err := s.UnsettledLiveTrades(ctx)

@@ -38,7 +38,7 @@ type Market interface {
 
 // Chats is notify.Router.
 type Chats interface {
-	Trade(ctx context.Context, text string) (id int64, chatID string, ok bool, err error)
+	Trade(ctx context.Context, text string, alert notify.Ref) (id int64, chatID string, ok bool, err error)
 	ForChat(chatID string) (notify.Sender, bool)
 }
 
@@ -51,8 +51,9 @@ type Trader struct {
 	Log *log.Logger
 }
 
-// Open posts a live entry for an UP/DOWN alert sent in market hours, if a fresh live price exists.
-func (t *Trader) Open(ctx context.Context, signalID int64, a announce.Announcement, direction string) {
+// Open posts a live entry for an UP/DOWN alert sent in market hours, if a fresh live price exists, as a
+// reply to that alert.
+func (t *Trader) Open(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref) {
 	if direction != "up" && direction != "down" {
 		return
 	}
@@ -77,7 +78,7 @@ func (t *Trader) Open(ctx context.Context, signalID int64, a announce.Announceme
 		return
 	}
 	text := report.FormatLiveEntry(a.Company, a.Source, direction, q.Last, now, t.Cfg)
-	id, chatID, ok, err := t.N.Trade(ctx, text)
+	id, chatID, ok, err := t.N.Trade(ctx, text, alert)
 	if !ok {
 		return
 	}
@@ -198,4 +199,56 @@ func minutes(t time.Time) int {
 // String is for logs.
 func (r Result) String() string {
 	return fmt.Sprintf("%s at %.2f (%+.2f%%)", r.Reason, r.Exit, r.Pct)
+}
+
+// History is what NextOpen needs (upstox.Client).
+type History interface {
+	QuoteISIN(ctx context.Context, isin string) (upstox.Quote, error)
+	Daily(ctx context.Context, key, from, to string) ([]upstox.Candle, error)
+}
+
+// EntryDay is the first calendar day whose session a next-open paper trade (D-098) can enter: the filing
+// day for a filing before 09:15 IST, else the day after (as evaluator.Evaluate picks the entry bar).
+func EntryDay(filed time.Time) time.Time {
+	f := filed.In(IST)
+	d := time.Date(f.Year(), f.Month(), f.Day(), 0, 0, 0, 0, IST)
+	if minutes(f) >= 9*60+15 {
+		d = d.AddDate(0, 0, 1)
+	}
+	return d
+}
+
+// NextOpen finds the entry price of a next-open paper trade: the open of the first session from EntryDay
+// on. exact is false when that session has not opened yet (or cannot be told apart from a later one): the
+// price is then the latest traded price, an estimate of the entry.
+func NextOpen(ctx context.Context, m History, isin string, filed, now time.Time) (price float64, exact bool, err error) {
+	q, err := m.QuoteISIN(ctx, isin)
+	if err != nil {
+		return 0, false, err
+	}
+	const day = "2006-01-02"
+	first := EntryDay(filed)
+	n := now.In(IST)
+	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, IST)
+	if first.Before(today) {
+		// A past session, if there was one: Daily covers finished days only.
+		cs, err := m.Daily(ctx, q.Key, first.Format(day), today.AddDate(0, 0, -1).Format(day))
+		if err == nil && len(cs) > 0 && cs[0].Open > 0 {
+			return cs[0].Open, true, nil
+		}
+		// Upstox publishes a past session late (D-101), and an exchange holiday looks the same: only
+		// weekend days in between prove today's session is the first one.
+		for d := first; d.Before(today); d = d.AddDate(0, 0, 1) {
+			if wd := d.Weekday(); wd != time.Saturday && wd != time.Sunday {
+				return q.Last, false, nil
+			}
+		}
+	}
+	if !first.After(today) && !q.TradeTime.IsZero() && q.Open > 0 {
+		tt := q.TradeTime.In(IST)
+		if tt.Format(day) == today.Format(day) && minutes(tt) >= 9*60+15 {
+			return q.Open, true, nil
+		}
+	}
+	return q.Last, false, nil
 }

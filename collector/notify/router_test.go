@@ -3,6 +3,9 @@ package notify
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,7 +23,7 @@ func TestRouterFallsBackToMainChat(t *testing.T) {
 	if r.Up.ChatID != "-100" || r.Down.ChatID != "-100" || r.Trades != nil {
 		t.Fatalf("unset chats must fall back to main and trades must be off: %+v", r)
 	}
-	if _, _, ok, err := r.Trade(context.Background(), "x"); ok || err != nil {
+	if _, _, ok, err := r.Trade(context.Background(), "x", Ref{}); ok || err != nil {
 		t.Fatalf("Trade without a trades chat: ok=%v err=%v", ok, err)
 	}
 }
@@ -80,7 +83,7 @@ func TestRouterPrintModeLabelsChats(t *testing.T) {
 	if _, chat, err := r.Alert(ctx, "UP", "u"); err != nil || chat != "" {
 		t.Fatalf("up alert must go to main: chat=%q err=%v", chat, err)
 	}
-	r.Trade(ctx, "t")
+	r.Trade(ctx, "t", Ref{})
 	out := buf.String()
 	for _, want := range []string{"would send to down ----\nd\n", "would send to main ----\nu\n", "would send to trades ----\nt\n"} {
 		if !strings.Contains(out, want) {
@@ -112,5 +115,66 @@ func TestGetUpdatesAndUsername(t *testing.T) {
 	}
 	if err := tg.SetCommands(context.Background(), [][2]string{{"open", "x"}}); err == nil || strings.Contains(err.Error(), "1:abc") {
 		t.Fatalf("error must be returned with the token scrubbed: %v", err)
+	}
+}
+
+// A paper trade replies to its alert in the UP/DOWN chat (cross-chat reply); when Telegram refuses, it is
+// sent as a plain message instead.
+func TestTradeRepliesToAlertInOtherChat(t *testing.T) {
+	var bodies []map[string]any
+	refuse := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var got map[string]any
+		b, _ := io.ReadAll(r.Body)
+		json.Unmarshal(b, &got)
+		bodies = append(bodies, got)
+		if refuse && got["reply_parameters"] != nil {
+			w.WriteHeader(400)
+			w.Write([]byte(`{"ok":false,"description":"Bad Request: message to be replied not found"}`))
+			return
+		}
+		w.Write([]byte(`{"ok":true,"result":{"message_id":9}}`))
+	}))
+	defer srv.Close()
+	tg := NewTelegram("1:x", "-400")
+	tg.BaseURL = srv.URL
+	var warned string
+	r := &Router{Main: Route{Name: "main", ChatID: "-100"}, Trades: &Route{Name: "trades", ChatID: "-400", S: tg},
+		Warn: func(f string, a ...any) { warned = fmt.Sprintf(f, a...) }}
+	ctx := context.Background()
+
+	id, chat, ok, err := r.Trade(ctx, "t", Ref{ChatID: "-200", MessageID: 41})
+	if err != nil || !ok || id != 9 || chat != "-400" {
+		t.Fatalf("id=%d chat=%q ok=%v err=%v", id, chat, ok, err)
+	}
+	rp, _ := bodies[0]["reply_parameters"].(map[string]any)
+	if bodies[0]["chat_id"] != "-400" || rp["chat_id"] != float64(-200) || rp["message_id"] != float64(41) {
+		t.Errorf("cross-chat reply body wrong: %v", bodies[0])
+	}
+	if _, has := rp["allow_sending_without_reply"]; has {
+		t.Errorf("allow_sending_without_reply must not be sent for another chat: %v", rp)
+	}
+
+	// Alert in the main chat (stored chat id ""): the main chat id is used.
+	bodies = nil
+	r.Trade(ctx, "t", Ref{MessageID: 5})
+	if rp, _ := bodies[0]["reply_parameters"].(map[string]any); rp["chat_id"] != float64(-100) {
+		t.Errorf("main-chat alert: %v", bodies[0])
+	}
+
+	// Refused: falls back to a plain message and warns.
+	bodies, refuse = nil, true
+	if id, _, _, err := r.Trade(ctx, "t", Ref{ChatID: "-200", MessageID: 41}); err != nil || id != 9 {
+		t.Fatalf("fallback id=%d err=%v", id, err)
+	}
+	if len(bodies) != 2 || bodies[1]["reply_parameters"] != nil || !strings.Contains(warned, "not threaded") {
+		t.Errorf("fallback: bodies=%v warned=%q", bodies, warned)
+	}
+
+	// Alert only printed (message id 0): plain message, no reply attempt.
+	bodies = nil
+	r.Trade(ctx, "t", Ref{ChatID: "-200"})
+	if len(bodies) != 1 || bodies[0]["reply_parameters"] != nil {
+		t.Errorf("no alert message: %v", bodies)
 	}
 }

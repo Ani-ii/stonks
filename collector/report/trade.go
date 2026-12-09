@@ -58,7 +58,10 @@ func FormatTradeResult(v store.VerdictRow) string {
 var sideIcon = map[string]string{"UP": "🟢 BUY", "DOWN": "🔴 SHORT"}
 
 // FormatOpenTrades answers /open (D-099): posted paper trades still waiting for their result.
-func FormatOpenTrades(open []store.OpenTrade) string {
+// When a trade's entry price is known, a second line gives entry, target and stop-loss in rupees (cfg:
+// the same target/stop percentages the trades are judged with). Before a next-open trade's session opens,
+// the levels are an estimate from the latest price (marked ≈).
+func FormatOpenTrades(open []store.OpenTrade, cfg evaluator.Config) string {
 	if len(open) == 0 {
 		return "📂 No open paper trades.\nAfter-hours UP/DOWN alerts enter at the next open (result after the evening scoring run); market-hours alerts enter live and exit by that day's close (D-101)."
 	}
@@ -86,6 +89,13 @@ func FormatOpenTrades(open []store.OpenTrade) string {
 		}
 		fmt.Fprintf(&b, "• %s %s (%s) · posted %s · %s\n", side, t.Company, t.Source,
 			time.UnixMilli(t.PostedMs).In(ist).Format("02 Jan 15:04"), state)
+		if l := Levels(t.Entry, t.Direction, cfg); t.Entry > 0 {
+			if t.EntryExact {
+				fmt.Fprintf(&b, "   Entry ₹%s · Target ₹%s · Stop ₹%s\n", money(t.Entry), money(l.Target), money(l.Stop))
+			} else {
+				fmt.Fprintf(&b, "   Entry at the open (now ₹%s) · Target ≈ ₹%s · Stop ≈ ₹%s\n", money(t.Entry), money(l.Target), money(l.Stop))
+			}
+		}
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -210,4 +220,17 @@ func money(v float64) string {
 		return fmt.Sprintf("%.1f", v)
 	}
 	return fmt.Sprintf("%.2f", v)
+}
+
+// PriceLevels are the rupee prices at which a paper trade exits.
+type PriceLevels struct{ Target, Stop float64 }
+
+// Levels gives the target and stop-loss prices for an entry: above/below the entry for UP, the other way
+// round for DOWN (a short), as livetrade.Settle and the evaluator judge them.
+func Levels(entry float64, direction string, cfg evaluator.Config) PriceLevels {
+	sign := 1.0
+	if strings.EqualFold(direction, "down") {
+		sign = -1
+	}
+	return PriceLevels{Target: entry * (1 + sign*cfg.TargetPct/100), Stop: entry * (1 - sign*cfg.StopPct/100)}
 }

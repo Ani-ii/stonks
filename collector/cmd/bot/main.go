@@ -1,7 +1,8 @@
 // Command bot listens for chat commands (/open, /stats, /help) and answers them (D-099). It answers only in
 // the chats configured for the router (main, UP, DOWN, trades): anyone can add a bot to a group, so other
 // chats are ignored. Read-only on the database. Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (and the
-// optional TELEGRAM_{UP,DOWN,TRADES}_CHAT_ID) from ~/.stonks.env. Only one getUpdates reader may run per
+// optional TELEGRAM_{UP,DOWN,TRADES}_CHAT_ID) from ~/.stonks.env; with UPSTOX_ANALYTICS_TOKEN (read-only)
+// /open also shows entry, target and stop-loss in rupees. Only one getUpdates reader may run per
 // bot token: run this on the VM only.
 package main
 
@@ -19,8 +20,10 @@ import (
 	_ "modernc.org/sqlite"
 
 	"stonks/bot"
+	"stonks/livetrade"
 	"stonks/notify"
 	"stonks/store"
+	"stonks/upstox"
 )
 
 func main() {
@@ -56,6 +59,17 @@ func main() {
 		log.Printf("WARN setting the command menu: %v", err)
 	}
 	b := &bot.Bot{Src: store.NewEval(db), Model: *model, Username: name}
+	// Rupee prices in /open need the read-only Upstox token (D-101); without it /open lists trades only.
+	if tok := os.Getenv("UPSTOX_ANALYTICS_TOKEN"); tok != "" {
+		up, isins := upstox.New(tok), store.New(db)
+		b.Entry = func(ctx context.Context, t store.OpenTrade) (float64, bool, error) {
+			isin, err := isins.ISINFor(ctx, t.ISIN, t.Symbol, t.Scrip)
+			if err != nil || isin == "" {
+				return 0, false, err
+			}
+			return livetrade.NextOpen(ctx, up, isin, time.UnixMilli(t.FiledMs), time.Now())
+		}
+	}
 	started := time.Now()
 	log.Printf("bot started: @%s, %d chats allowed, model=%q", name, len(allowed), *model)
 

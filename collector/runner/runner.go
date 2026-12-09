@@ -17,6 +17,7 @@ import (
 	"stonks/evaluator"
 	"stonks/filter"
 	"stonks/match"
+	"stonks/notify"
 	"stonks/report"
 	"stonks/store"
 )
@@ -36,8 +37,8 @@ type Store interface {
 type Notifier interface {
 	// Alert sends an alert to the chat for its direction; chatID is stored so the verdict follows it.
 	Alert(ctx context.Context, direction, text string) (msgID int64, chatID string, err error)
-	// Trade sends a paper-trade message; ok is false when no trades chat is configured.
-	Trade(ctx context.Context, text string) (msgID int64, chatID string, ok bool, err error)
+	// Trade sends a paper-trade message as a reply to its alert; ok is false when no trades chat is configured.
+	Trade(ctx context.Context, text string, alert notify.Ref) (msgID int64, chatID string, ok bool, err error)
 	// Photo posts a PNG in a chat as a reply (the price chart under its alert, D-101).
 	Photo(ctx context.Context, chatID string, png []byte, caption string, replyTo int64) error
 }
@@ -97,7 +98,8 @@ type Runner struct {
 	// Chart draws the price picture posted under each alert (D-101); nil = none. Errors are only logged.
 	Chart func(ctx context.Context, a announce.Announcement) ([]byte, error)
 	// LiveTrade opens a live paper trade for an UP/DOWN alert sent in market hours (D-101); nil = none.
-	LiveTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string)
+	// alert is the UP/DOWN alert message the trade replies to.
+	LiveTrade func(ctx context.Context, signalID int64, a announce.Announcement, direction string, alert notify.Ref)
 	Cfg  Config
 	Now  func() time.Time
 	Log  *log.Logger
@@ -279,7 +281,7 @@ func (r *Runner) process(ctx context.Context, row store.Row) (stop bool, pause t
 			r.Log.Printf("ERROR marking alert as sent: %v", err)
 		} else {
 			r.postChart(ctx, row, chatID, msgID)
-			r.openTrade(ctx, id, row, sig)
+			r.openTrade(ctx, id, row, sig, notify.Ref{ChatID: chatID, MessageID: msgID})
 		}
 	}
 	return false, 0
@@ -302,19 +304,19 @@ func (r *Runner) postChart(ctx context.Context, row store.Row, chatID string, ms
 
 // openTrade posts the paper-trade entry for an alert (D-098). Filings in market hours get no trade: the
 // daily-bar evaluator cannot score them. A failed send is logged and not retried (the alert went out).
-func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, sig analyzer.Signal) {
+func (r *Runner) openTrade(ctx context.Context, signalID int64, row store.Row, sig analyzer.Signal, alert notify.Ref) {
 	if sig.Direction != "up" && sig.Direction != "down" {
 		return
 	}
 	if evaluator.InMarketHours(row.A.DisseminatedAt) {
 		// The daily-bar evaluator cannot score these; a live trade can (D-101).
 		if r.LiveTrade != nil && evaluator.InMarketHours(r.Now()) {
-			r.LiveTrade(ctx, signalID, row.A, sig.Direction)
+			r.LiveTrade(ctx, signalID, row.A, sig.Direction, alert)
 		}
 		return
 	}
 	text := report.FormatTradeEntry(row.A.Company, row.A.Source, sig.Direction, row.A.DisseminatedAt, evaluator.DefaultConfig())
-	msgID, chatID, ok, err := r.N.Trade(ctx, text)
+	msgID, chatID, ok, err := r.N.Trade(ctx, text, alert)
 	switch {
 	case !ok:
 	case err != nil:

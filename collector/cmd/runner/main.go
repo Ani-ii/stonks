@@ -123,6 +123,9 @@ func main() {
 	}
 
 	logger := log.New(os.Stdout, "", log.LstdFlags)
+	if rt, ok := notifier.(*notify.Router); ok {
+		rt.Warn = func(f string, a ...any) { logger.Printf("WARN "+f, a...) }
+	}
 	r := runner.New(st, an, runner.Config{
 		Since: *since, DailyCap: *dailyCap, MinMateriality: *minMat, MinConfidence: *minConf,
 	}, logger)

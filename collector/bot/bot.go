@@ -5,6 +5,7 @@ package bot
 import (
 	"context"
 	"strings"
+	"time"
 
 	"stonks/evaluator"
 	"stonks/report"
@@ -29,6 +30,9 @@ type Bot struct {
 	Src      Source
 	Model    string
 	Username string // the bot's own username, without @
+	// Entry finds the entry price of a next-open trade (exact false = estimate from the latest price);
+	// nil = /open shows no prices. Live trades carry theirs already.
+	Entry func(ctx context.Context, t store.OpenTrade) (price float64, exact bool, err error)
 }
 
 // Parse returns the command name of a message ("/open@thisbot 5" -> "open"), or "" when the message is not a
@@ -55,7 +59,8 @@ func (b *Bot) Answer(ctx context.Context, cmd string) (text string, ok bool, err
 		if err != nil {
 			return "", false, err
 		}
-		return report.FormatOpenTrades(open), true, nil
+		b.fillEntries(ctx, open)
+		return report.FormatOpenTrades(open, evaluator.DefaultConfig()), true, nil
 	case "stats":
 		closed, err := b.Src.ClosedTrades(ctx, b.Model)
 		if err != nil {
@@ -78,5 +83,23 @@ func (b *Bot) Answer(ctx context.Context, cmd string) (text string, ok bool, err
 		}
 		s.WriteString("Paper trades only: no real orders are placed.")
 		return s.String(), true, nil
+	}
+}
+
+// fillEntries looks up the entry price of the trades that lack one. A failed lookup just leaves the price
+// out; the whole lookup is capped so /open still answers when the price service is slow.
+func (b *Bot) fillEntries(ctx context.Context, open []store.OpenTrade) {
+	if b.Entry == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	for i := range open {
+		if open[i].Entry > 0 || i >= 30 || ctx.Err() != nil { // FormatOpenTrades lists 30
+			continue
+		}
+		if p, exact, err := b.Entry(ctx, open[i]); err == nil && p > 0 {
+			open[i].Entry, open[i].EntryExact = p, exact
+		}
 	}
 }

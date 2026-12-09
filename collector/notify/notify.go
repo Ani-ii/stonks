@@ -12,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -49,20 +50,35 @@ func (t *Telegram) redact(s string) string { return strings.ReplaceAll(s, t.Toke
 
 // Send posts a plain-text message and returns its message id. The bot token is part of the URL, so any
 // error text is scrubbed of it before it can reach a log.
-func (t *Telegram) Send(ctx context.Context, text string) (int64, error) { return t.post(ctx, text, 0) }
+func (t *Telegram) Send(ctx context.Context, text string) (int64, error) { return t.post(ctx, text, "", 0) }
 
 // Reply posts a message as a reply to an earlier one (the verdict under its alert, D-089). replyTo 0 sends
 // a plain message; if the original was deleted, Telegram still delivers it (allow_sending_without_reply).
 func (t *Telegram) Reply(ctx context.Context, text string, replyTo int64) (int64, error) {
-	return t.post(ctx, text, replyTo)
+	return t.post(ctx, text, "", replyTo)
 }
 
-func (t *Telegram) post(ctx context.Context, text string, replyTo int64) (int64, error) {
+// ReplyIn posts a message in this chat as a reply to message msgID of another chat (Bot API 7.0 cross-chat
+// reply): the paper trade under its UP/DOWN alert. The bot must be able to see that chat. Unlike Reply,
+// Telegram refuses (error) when the original cannot be found, so the caller can fall back to Send.
+func (t *Telegram) ReplyIn(ctx context.Context, text, chatID string, msgID int64) (int64, error) {
+	return t.post(ctx, text, chatID, msgID)
+}
+
+func (t *Telegram) post(ctx context.Context, text, replyChat string, replyTo int64) (int64, error) {
 	if r := []rune(text); len(r) > 4000 {
 		text = string(r[:4000]) + "..."
 	}
 	msg := map[string]any{"chat_id": t.ChatID, "text": text, "disable_web_page_preview": true}
-	if replyTo > 0 {
+	switch {
+	case replyTo > 0 && replyChat != "" && replyChat != t.ChatID:
+		// allow_sending_without_reply is always false for replies in another chat.
+		rp := map[string]any{"message_id": replyTo, "chat_id": replyChat}
+		if n, err := strconv.ParseInt(replyChat, 10, 64); err == nil {
+			rp["chat_id"] = n
+		}
+		msg["reply_parameters"] = rp
+	case replyTo > 0:
 		msg["reply_parameters"] = map[string]any{"message_id": replyTo, "allow_sending_without_reply": true}
 	}
 	body, _ := json.Marshal(msg)
@@ -154,6 +170,11 @@ func (p Printer) Send(_ context.Context, text string) (int64, error) {
 
 func (p Printer) Reply(_ context.Context, text string, replyTo int64) (int64, error) {
 	_, err := fmt.Fprintf(p.W, "---- would send%s (reply to message %d) ----\n%s\n--------------------\n", p.to(), replyTo, text)
+	return 0, err
+}
+
+func (p Printer) ReplyIn(_ context.Context, text, chatID string, msgID int64) (int64, error) {
+	_, err := fmt.Fprintf(p.W, "---- would send%s (reply to message %d in chat %s) ----\n%s\n--------------------\n", p.to(), msgID, chatID, text)
 	return 0, err
 }
 

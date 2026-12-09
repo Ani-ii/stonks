@@ -14,6 +14,18 @@ type Sender interface {
 	Reply(ctx context.Context, text string, replyTo int64) (int64, error)
 }
 
+// CrossReplier can reply to a message of another chat (Telegram and Printer do).
+type CrossReplier interface {
+	ReplyIn(ctx context.Context, text, chatID string, msgID int64) (int64, error)
+}
+
+// Ref points at a sent message: the alert a paper trade belongs to. ChatID "" is the main chat; MessageID 0
+// means the alert was only printed, so there is nothing to reply to.
+type Ref struct {
+	ChatID    string
+	MessageID int64
+}
+
 // PhotoSender can post images (Telegram and Printer do).
 type PhotoSender interface {
 	Photo(ctx context.Context, png []byte, caption string, replyTo int64) (int64, error)
@@ -38,6 +50,9 @@ type Route struct {
 type Router struct {
 	Main, Up, Down Route
 	Trades         *Route // nil = no paper-trade messages
+	// Warn, if set, gets a line when a paper trade could not be threaded under its alert and was sent as a
+	// plain message instead.
+	Warn func(format string, args ...any)
 }
 
 // NewRouter builds the routes for mode "telegram" or "print" from environment values. Print mode labels each
@@ -104,10 +119,29 @@ func (r *Router) Alert(ctx context.Context, direction, text string) (int64, stri
 	return id, rt.ChatID, err
 }
 
-// Trade sends a paper-trade message; ok is false when no trades chat is configured (nothing is sent).
-func (r *Router) Trade(ctx context.Context, text string) (id int64, chatID string, ok bool, err error) {
+// Trade sends a paper-trade message to the trades chat as a reply to its alert in the UP/DOWN chat, so the
+// news is one tap away (cross-chat reply). If Telegram refuses that (bot not in the alert's chat, alert
+// deleted, ...), the message is sent without the reply. ok is false when no trades chat is configured
+// (nothing is sent).
+func (r *Router) Trade(ctx context.Context, text string, alert Ref) (id int64, chatID string, ok bool, err error) {
 	if r.Trades == nil {
 		return 0, "", false, nil
+	}
+	if alert.MessageID > 0 {
+		src := alert.ChatID
+		if src == "" {
+			src = r.Main.ChatID
+		}
+		if cr, can := r.Trades.S.(CrossReplier); can && src != "" {
+			id, err = cr.ReplyIn(ctx, text, src, alert.MessageID)
+			var rl *RateLimitError
+			if err == nil || errors.As(err, &rl) || ctx.Err() != nil {
+				return id, r.Trades.ChatID, true, err
+			}
+			if r.Warn != nil {
+				r.Warn("paper trade not threaded under alert %d in chat %s (%v); sending it plain", alert.MessageID, src, err)
+			}
+		}
 	}
 	id, err = r.Trades.S.Send(ctx, text)
 	return id, r.Trades.ChatID, true, err

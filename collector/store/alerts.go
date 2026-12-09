@@ -86,11 +86,21 @@ type OpenTrade struct {
 	PostedMs  int64
 	Status    string // outcome status so far; '' = not scored yet, NO_PRICES = waiting for price files
 	Live      bool   // live intraday trade (D-101): settles after today's close
+
+	// For the entry price in /open: the filing time and the codes its ISIN is found from.
+	FiledMs             int64
+	ISIN, Symbol, Scrip string
+	// Entry is the entry price in rupees, 0 = unknown. Live trades have it from the database; the bot fills
+	// it in for next-open trades. EntryExact false means Entry is the latest price, an estimate made before
+	// the entry session opened.
+	Entry      float64
+	EntryExact bool
 }
 
 // OpenTrades lists posted paper trades still waiting for their result, oldest first.
 func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error) {
-	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, COALESCE(a.company,''), a.source, UPPER(s.direction), al.trade_ms, COALESCE(o.status,'')
+	rows, err := e.db.QueryContext(ctx, `SELECT al.signal_id, COALESCE(a.company,''), a.source, UPPER(s.direction), al.trade_ms, COALESCE(o.status,''),
+ a.disseminated_ms, COALESCE(a.isin,''), COALESCE(a.symbol,''), COALESCE(a.scrip_code,'')
  FROM alerts al JOIN signals s ON s.id = al.signal_id JOIN announcements a ON a.id = s.announcement_id
  LEFT JOIN outcomes o ON o.signal_id = s.id
  WHERE al.trade_ms IS NOT NULL AND al.trade_result_ms IS NULL AND (? = '' OR s.model = ?)
@@ -102,7 +112,8 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 	var out []OpenTrade
 	for rows.Next() {
 		var t OpenTrade
-		if err := rows.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Status); err != nil {
+		if err := rows.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Status,
+			&t.FiledMs, &t.ISIN, &t.Symbol, &t.Scrip); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -110,7 +121,8 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	live, err := e.db.QueryContext(ctx, `SELECT lt.signal_id, COALESCE(a.company,''), a.source, UPPER(lt.direction), lt.entry_ms
+	live, err := e.db.QueryContext(ctx, `SELECT lt.signal_id, COALESCE(a.company,''), a.source, UPPER(lt.direction), lt.entry_ms,
+ lt.entry_price, a.disseminated_ms
  FROM live_trades lt JOIN signals s ON s.id = lt.signal_id JOIN announcements a ON a.id = s.announcement_id
  WHERE lt.settled_ms IS NULL AND (? = '' OR s.model = ?) ORDER BY lt.entry_ms`, model, model)
 	if err != nil {
@@ -121,8 +133,8 @@ func (e *Eval) OpenTrades(ctx context.Context, model string) ([]OpenTrade, error
 	}
 	defer live.Close()
 	for live.Next() {
-		t := OpenTrade{Live: true}
-		if err := live.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs); err != nil {
+		t := OpenTrade{Live: true, EntryExact: true}
+		if err := live.Scan(&t.SignalID, &t.Company, &t.Source, &t.Direction, &t.PostedMs, &t.Entry, &t.FiledMs); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
