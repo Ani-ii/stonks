@@ -17,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -179,6 +180,18 @@ func main() {
 		}
 		defer ldb.Close()
 		lst := store.New(ldb)
+		// Upstox instrument list for ISIN lookups (G2, D-107): refreshed when older than 20 h, checked every 6 h.
+		go func() {
+			hc := &http.Client{Timeout: 2 * time.Minute}
+			for {
+				refreshInstruments(ctx, hc, lst, logger)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(6 * time.Hour):
+				}
+			}
+		}()
 		isinOf := func(ctx context.Context, a announce.Announcement) string {
 			isin, err := lst.ISINFor(ctx, a.ISIN, a.Symbol, a.ScripCode)
 			if err != nil {
@@ -387,4 +400,22 @@ func drawChart(ctx context.Context, up *upstox.Client, isin string, a announce.A
 		d.Subtitle = fmt.Sprintf("Last close %s · market closed today", chart.Price(q.Last))
 	}
 	return chart.Render(d)
+}
+
+// refreshInstruments downloads the Upstox instrument list when the stored one is older than 20 hours.
+func refreshInstruments(ctx context.Context, hc *http.Client, st *store.SQLite, logger *log.Logger) {
+	if age, err := st.InstrumentsAge(ctx, "BSE"); err == nil && time.Since(age) < 20*time.Hour {
+		if nse, err := st.InstrumentsAge(ctx, "NSE"); err == nil && time.Since(nse) < 20*time.Hour {
+			return
+		}
+	}
+	got, err := upstox.RefreshInstruments(ctx, hc, func(ex string, list []upstox.Instrument) error {
+		return st.SaveInstruments(ctx, ex, list, time.Now())
+	})
+	if err != nil {
+		logger.Printf("WARN instrument list: %v (ISIN lookups use the stored list and the bhavcopy)", err)
+	}
+	if len(got) > 0 {
+		logger.Printf("instrument list refreshed: NSE %d, BSE %d", got["NSE"], got["BSE"])
+	}
 }

@@ -219,3 +219,14 @@ func (s *SQLite) MLCounts(ctx context.Context) (map[string]int, error) {
 	}
 	return out, rows.Err()
 }
+
+// RetryLabels puts rows with this final status back to pending (e.g. no_upstox after the instrument list
+// found more ISINs, D-107). Returns how many.
+func (s *SQLite) RetryLabels(ctx context.Context, status string) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE ml_rows SET label_status = 'pending', instrument_key = '', labelled_ms = NULL
+ WHERE label_status = ?`, status)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

@@ -135,14 +135,30 @@ func (s *SQLite) SettleLiveTrade(ctx context.Context, signalID int64, st Settlem
 	return err
 }
 
-// ISINFor finds a filing's ISIN: its own, else the latest bhavcopy ISIN of its NSE symbol or BSE scrip code
-// (BSE announcements carry no ISIN; the NSE RSS feed mostly does).
+// ISINFor finds a filing's ISIN (G2, D-107). In order: the Upstox instrument list by NSE symbol or BSE scrip
+// code (current, so it also replaces an outdated ISIN in the filing after a split or merger); the filing's
+// own ISIN; the latest bhavcopy ISIN of the symbol or scrip code. BSE announcements carry no ISIN, and the
+// NSE RSS feed sometimes carries an old one. "" = not found.
 func (s *SQLite) ISINFor(ctx context.Context, isin, symbol, scrip string) (string, error) {
+	codes := [][2]string{{"NSE", strings.TrimSpace(symbol)}, {"BSE", strings.TrimSpace(scrip)}}
+	for _, q := range codes {
+		if q[1] == "" {
+			continue
+		}
+		var got string
+		err := s.db.QueryRowContext(ctx, `SELECT isin FROM instruments WHERE exchange = ? AND code = ?`, q[0], q[1]).Scan(&got)
+		if err == nil && got != "" {
+			return got, nil
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) && !strings.Contains(err.Error(), "no such table") {
+			return "", err
+		}
+	}
 	if isin = strings.TrimSpace(isin); isin != "" {
 		return isin, nil
 	}
-	for _, q := range [][2]string{{"NSE", symbol}, {"BSE", scrip}} {
-		if strings.TrimSpace(q[1]) == "" {
+	for _, q := range codes {
+		if q[1] == "" {
 			continue
 		}
 		var got string

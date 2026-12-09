@@ -4,6 +4,7 @@
 //
 //	go run ./cmd/dataset -db ~/spike/collector.db                     # counts by label status
 //	go run ./cmd/dataset -db ~/spike/collector.db -backfill           # snapshot signals that have no row
+//	go run ./cmd/dataset -db ~/spike/collector.db -instruments        # refresh the Upstox instrument list (ISINs)
 //	go run ./cmd/dataset -db ~/spike/collector.db -label 500          # label up to 500 rows (UPSTOX_ANALYTICS_TOKEN)
 //	go run ./cmd/dataset -db ~/spike/collector.db -csv ~/dataset.csv  # export
 package main
@@ -16,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"sort"
@@ -40,6 +42,8 @@ func die(format string, args ...any) {
 func main() {
 	dbPath := flag.String("db", "collector.db", "SQLite file shared with the collector and runner")
 	backfill := flag.Bool("backfill", false, "store features for signals that have none (pre-move from stored daily closes; no live quote)")
+	instruments := flag.Bool("instruments", false, "refresh the Upstox instrument list (ISIN lookups, D-107) before the other steps")
+	retry := flag.Bool("retry-no-upstox", false, "put rows labelled no_upstox back to pending (after -instruments found more ISINs)")
 	label := flag.Int("label", 0, "label up to this many pending rows from Upstox candles (needs UPSTOX_ANALYTICS_TOKEN)")
 	csvPath := flag.String("csv", "", "write all rows (features + labels) to this CSV file")
 	flag.Parse()
@@ -61,6 +65,24 @@ func main() {
 		die("price tables: %v", err)
 	}
 	logger := log.New(os.Stdout, "", log.LstdFlags)
+
+	if *instruments {
+		got, err := upstox.RefreshInstruments(ctx, &http.Client{Timeout: 2 * time.Minute}, func(ex string, list []upstox.Instrument) error {
+			return st.SaveInstruments(ctx, ex, list, time.Now())
+		})
+		if err != nil {
+			die("instruments: %v", err)
+		}
+		logger.Printf("instrument list refreshed: NSE %d, BSE %d", got["NSE"], got["BSE"])
+	}
+
+	if *retry {
+		n, err := st.RetryLabels(ctx, store.LabelNoUpstox)
+		if err != nil {
+			die("retry: %v", err)
+		}
+		logger.Printf("retry: %d no_upstox rows back to pending", n)
+	}
 
 	if *backfill {
 		snap := &dataset.Snapshotter{Save: st.SaveFeatures, Now: time.Now,

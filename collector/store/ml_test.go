@@ -70,4 +70,12 @@ func TestMLRows(t *testing.T) {
 	if err != nil || c[LabelOK] != 1 || c[LabelNotTraded] != 1 {
 		t.Errorf("counts %v %v", c, err)
 	}
+
+	// RetryLabels reopens only the given status.
+	if n, err := s.RetryLabels(ctx, LabelNotTraded); err != nil || n != 1 {
+		t.Fatalf("retry %d %v", n, err)
+	}
+	if p, _ := s.PendingLabels(ctx, 10); len(p) != 1 || p[0].SignalID != b {
+		t.Errorf("after retry pending %+v", p)
+	}
 }

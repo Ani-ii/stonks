@@ -123,6 +123,9 @@ func (e *Eval) EnsureSchema(ctx context.Context) error {
 	if err := ensureLiveTrades(ctx, e.db); err != nil {
 		return err
 	}
+	if err := ensureInstruments(ctx, e.db); err != nil {
+		return err
+	}
 	return ensureML(ctx, e.db)
 }
 

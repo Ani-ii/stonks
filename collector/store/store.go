@@ -29,6 +29,9 @@ func (s *SQLite) Migrate(ctx context.Context) error {
 	if err := ensureLiveTrades(ctx, s.db); err != nil {
 		return err
 	}
+	if err := ensureInstruments(ctx, s.db); err != nil {
+		return err
+	}
 	return ensureML(ctx, s.db)
 }
 
