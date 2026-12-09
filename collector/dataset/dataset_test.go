@@ -188,8 +188,8 @@ func TestLabeller(t *testing.T) {
 	var logs bytes.Buffer
 	now := ist(2026, 12, 11, 16, 0) // Friday
 	l := &Labeller{S: st, M: mk, Cfg: evaluator.DefaultConfig(), Now: func() time.Time { return now }, Log: log.New(&logs, "", 0), Pause: time.Millisecond}
-	if n := l.Run(context.Background(), 100); n != 4 {
-		t.Fatalf("labelled %d, want 4 (A, B, no ISIN, D not traded); labels %+v", n, st.labels)
+	if n := l.Run(context.Background(), 100); n != 3 {
+		t.Fatalf("labelled %d, want 3 (A, B, no ISIN; D waits); labels %+v", n, st.labels)
 	}
 	la := st.labels[1]
 	if la.Status != store.LabelOK || la.SessionDay != "2026-12-08" || la.Entry != 100 || la.LongExit != "target" || la.ShortExit != "stop" ||
@@ -200,8 +200,11 @@ func TestLabeller(t *testing.T) {
 	if lb.Entry != 51 || lb.EntryMs != ist(2026, 12, 8, 11, 5).UnixMilli() || lb.ClosePct != 0 || lb.LongExit != "close" {
 		t.Errorf("B must enter at the 11:05 open: %+v", lb)
 	}
-	if st.labels[4].Status != store.LabelNoUpstox || st.labels[5].Status != store.LabelNotTraded {
-		t.Errorf("no ISIN %+v, D (index traded, stock did not) %+v", st.labels[4], st.labels[5])
+	if st.labels[4].Status != store.LabelNoUpstox {
+		t.Errorf("no ISIN %+v", st.labels[4])
+	}
+	if _, ok := st.labels[5]; ok {
+		t.Errorf("D: index traded, stock has no candles: must wait while young (published late?), got %+v", st.labels[5])
 	}
 	if _, ok := st.labels[3]; ok {
 		t.Errorf("holiday or unpublished Wednesday: must wait while young, got %+v", st.labels[3])
@@ -218,6 +221,9 @@ func TestLabeller(t *testing.T) {
 	l.Run(context.Background(), 100)
 	if lc := st.labels[3]; lc.Status != store.LabelOK || lc.SessionDay != "2026-12-10" || lc.Entry != 10 {
 		t.Errorf("C %+v", lc)
+	}
+	if st.labels[5].Status != store.LabelNotTraded {
+		t.Errorf("D after the give-up time: %+v", st.labels[5])
 	}
 	if st.labels[7].Status != store.LabelNoUpstox {
 		t.Errorf("BAD %+v", st.labels[7])

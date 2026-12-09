@@ -249,6 +249,10 @@ func (t *Trader) settleNextOpen(ctx context.Context, lt store.LiveTrade, now tim
 			t.Log.Printf("next-open trade #%d: candles: %v (will retry)", lt.SignalID, err)
 			return store.Settlement{}, time.Time{}, false
 		}
+		if len(onDay(candles, day)) == 0 && now.Sub(first) < 4*24*time.Hour {
+			// The index day is published but the stock's may come later: not_traded only after the wait.
+			return store.Settlement{}, time.Time{}, false
+		}
 		return t.judgeSession(lt, candles, day)
 	}
 	next := today.AddDate(0, 0, 1).Format(dateFmt)

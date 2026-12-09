@@ -168,6 +168,9 @@ func (l *Labeller) label(ctx context.Context, p store.MLPending, idxCache map[st
 		}
 	}
 	if entry == nil || entry.Open <= 0 {
+		if len(stock) == 0 && !old {
+			return lab, false, true // the stock's day may be published after the index's: decide after GiveUp
+		}
 		lab.Status = store.LabelNotTraded
 		return lab, true, true
 	}

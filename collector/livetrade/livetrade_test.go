@@ -336,6 +336,19 @@ func TestNextOpenTrade(t *testing.T) {
 	if r := st.results[4]; st.settled[4] != "stop" || r.Entry != 100 || math.Abs(r.Exit-101.5) > 1e-9 {
 		t.Fatalf("missed session: %q %+v", st.settled[4], st.results[4])
 	}
+
+	// Missed session where the index day is published but the stock's is not (yet): wait, then not_traded
+	// only after four days.
+	st.opened = append(st.opened, store.LiveTrade{SignalID: 5, Kind: store.KindNextOpen, EntryDay: "2026-12-09", Direction: "up", InstrumentKey: "K5"})
+	tr.SettleDue(ctx)
+	if st.settled[5] != "" {
+		t.Fatalf("stock candles not published yet: must wait, got %q", st.settled[5])
+	}
+	now = wed.AddDate(0, 0, 4).Add(time.Hour) // Sunday 01:00, 4 days after the entry day
+	tr.SettleDue(ctx)
+	if st.settled[5] != "not_traded" {
+		t.Fatalf("after the wait: %q", st.settled[5])
+	}
 }
 
 // A late alert (runner behind) never enters at an open that already happened.

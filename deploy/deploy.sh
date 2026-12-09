@@ -11,6 +11,13 @@
 #
 # Rollback on the VM: mv ~/spike/bin ~/spike/bin.bad && mv ~/spike/bin.prev ~/spike/bin && bash ~/spike/deploy/install.sh units
 #
+# Rolling back to a binary from before D-104: binaries before D-104 do not know live_trades.kind and would
+# settle open next-open trades (entry_price 0) as live ones, posting nonsense results. Stop the runner first
+# and close them as not judged (they are then not counted):
+#   systemctl --user stop stonks-runner
+#   sqlite3 ~/spike/collector.db "UPDATE live_trades SET exit_reason='no_data', settled_ms=strftime('%s','now')*1000 WHERE kind='next_open' AND settled_ms IS NULL"
+# then do the rollback above.
+#
 # HOST is an ssh alias (default stonks-vps, defined in ~/.ssh/config; the IP is not kept in the repo).
 set -euo pipefail
 
