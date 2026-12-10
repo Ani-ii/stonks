@@ -143,7 +143,14 @@ func main() {
 				log.Fatalf("prices: %v", err)
 			}
 			index := pricesync.Between(idx.Bars, from, till)
-			sig := evaluator.Signal{Symbol: r.Symbol, Direction: strings.ToUpper(r.Direction), PublishedAt: pub}
+			sig := evaluator.Signal{Symbol: r.Symbol, Direction: strings.ToUpper(r.Direction), PublishedAt: pub,
+				DayLoaded: func(date string) bool {
+					ok, err := ev.DayOK(ctx, src, date)
+					if err != nil {
+						log.Printf("price day %s %s: %v", src, date, err)
+					}
+					return ok // on an error: not loaded, so the signal is retried
+				}}
 			res := evaluator.Evaluate(sig, stock, index, cfg)
 			if err := ev.SaveOutcome(ctx, r.SignalID, src, res, time.Now()); err != nil {
 				log.Fatalf("save outcome: %v", err)

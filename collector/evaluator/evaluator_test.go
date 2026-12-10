@@ -142,6 +142,24 @@ func TestStockThatDidNotTradeOnEntryDay(t *testing.T) {
 	}
 }
 
+// The index day is known (Upstox, D-108) but the exchange's price file of that day is not stored: retry later
+// (NO_PRICES) instead of a final STOCK_NOT_TRADED (D-109).
+func TestMissingPriceFileIsNotDidNotTrade(t *testing.T) {
+	stock := []Bar{{Date: "2026-10-27", Open: 100, High: 100, Low: 100, Close: 100, Volume: 1000}}
+	index := flatIndex("2026-10-27", "2026-10-28")
+	for _, c := range []struct {
+		loaded bool
+		want   string
+	}{{false, StatusNoPrices}, {true, StatusNotTraded}} {
+		sig, asked := afterClose, ""
+		sig.DayLoaded = func(date string) bool { asked = date; return c.loaded }
+		r := Evaluate(sig, stock, index, DefaultConfig())
+		if r.Status != c.want || r.Bucket != BucketAfterClose || asked != "2026-10-28" {
+			t.Errorf("loaded=%v: asked %q, got %+v", c.loaded, asked, r)
+		}
+	}
+}
+
 func TestThinStockUsesLastTradedClose(t *testing.T) {
 	stock := []Bar{
 		{Date: "2026-10-23", Open: 99, High: 101, Low: 98, Close: 100, Volume: 1000},

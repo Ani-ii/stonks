@@ -69,6 +69,11 @@ func TestPricesRoundTripAndLookup(t *testing.T) {
 	if ok, _ := ev.HasDay(ctx, "NSE", "2026-10-26"); !ok {
 		t.Fatal("holiday should be remembered")
 	}
+	for date, want := range map[string]bool{"2026-10-28": true, "2026-10-26": false, "2026-10-25": false} {
+		if ok, err := ev.DayOK(ctx, "NSE", date); err != nil || ok != want {
+			t.Errorf("DayOK %s = %v %v, want %v", date, ok, err, want)
+		}
+	}
 	if ok, _ := ev.HasDay(ctx, "NSE", "2026-10-25"); ok {
 		t.Fatal("unknown day reported as handled")
 	}

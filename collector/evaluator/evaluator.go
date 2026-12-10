@@ -47,6 +47,11 @@ type Signal struct {
 	Symbol      string
 	Direction   string // UP, DOWN, NEUTRAL
 	PublishedAt time.Time
+
+	// DayLoaded reports whether the stock's exchange price file of a date is stored. The index can have a day
+	// the stock file lacks (D-108): without the file a missing bar is NO_PRICES (retried), not "did not
+	// trade" (D-109). nil = every index day is loaded.
+	DayLoaded func(date string) bool
 }
 
 // PreMove contains features calculated strictly before the entry day.
@@ -138,6 +143,9 @@ func Evaluate(sig Signal, stock, index []Bar, cfg Config) Result {
 	si := indexOfDate(stock, entryDate)
 	if si < 0 {
 		r.Status = StatusNotTraded
+		if sig.DayLoaded != nil && !sig.DayLoaded(entryDate) {
+			r.Status = StatusNoPrices
+		}
 		return r
 	}
 	if si == 0 {

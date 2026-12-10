@@ -135,6 +135,14 @@ func (e *Eval) HasDay(ctx context.Context, src, date string) (bool, error) {
 	return n > 0, err
 }
 
+// DayOK reports whether the price file of src for date was downloaded and parsed. Unlike HasDay it is false for
+// a day remembered as NOT_FOUND.
+func (e *Eval) DayOK(ctx context.Context, src, date string) (bool, error) {
+	var n int
+	err := e.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM price_days WHERE src = ? AND date = ? AND status = 'OK'`, src, date).Scan(&n)
+	return n > 0, err
+}
+
 func (e *Eval) SaveDay(ctx context.Context, src, date, status string, bars []prices.DayBar, now time.Time) error {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
