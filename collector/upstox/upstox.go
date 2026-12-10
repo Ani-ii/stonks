@@ -19,6 +19,9 @@ import (
 
 var IST = time.FixedZone("IST", 5*3600+1800)
 
+// Nifty50 is the Nifty 50 index key (D-104, D-108).
+const Nifty50 = "NSE_INDEX|Nifty 50"
+
 // ErrNoData means Upstox answered but has nothing for the instrument (unknown key, not traded).
 var ErrNoData = errors.New("upstox: no data for instrument")
 

@@ -167,10 +167,17 @@ func main() {
 				syncOnce(ctx, ev, logger)
 			}
 		}()
-		r.PreMove = func(ctx context.Context, a announce.Announcement) string { return preMoveLine(ctx, ev, a) }
-		snap.Bars = func(ctx context.Context, a announce.Announcement) ([]evaluator.Bar, error) {
-			return filingBars(ctx, ev, a)
+		// Daily bars from Upstox first, the bhavcopy filling missing days (G2, D-108).
+		var daily pricesync.Daily
+		var isins *store.SQLite
+		if up != nil {
+			daily, isins = up, store.New(pdb)
 		}
+		bars := func(ctx context.Context, a announce.Announcement) ([]evaluator.Bar, error) {
+			return filingBars(ctx, ev, daily, isins, a, logger)
+		}
+		r.PreMove = func(ctx context.Context, a announce.Announcement) string { return preMoveLine(ctx, bars, a) }
+		snap.Bars = bars
 	}
 	if up != nil {
 		// ISIN lookups and live trades use their own connection (the runner's handle has one connection).
@@ -283,24 +290,37 @@ func syncOnce(ctx context.Context, ev *store.Eval, logger *log.Logger) {
 	}
 }
 
-// filingBars returns the stored daily bars of the filing's stock from 60 days before it to its day.
-func filingBars(ctx context.Context, ev *store.Eval, a announce.Announcement) ([]evaluator.Bar, error) {
+// filingBars returns the daily bars of the filing's stock from 60 days before it to its day: Upstox daily
+// candles by ISIN with the bhavcopy filling missing days, or the bhavcopy alone without Upstox (D-108).
+func filingBars(ctx context.Context, ev *store.Eval, up pricesync.Daily, isins *store.SQLite, a announce.Announcement, logger *log.Logger) ([]evaluator.Bar, error) {
 	pub := a.DisseminatedAt
 	if pub.IsZero() {
 		pub = time.Now()
 	}
 	from, to := pub.AddDate(0, 0, -60).Format("2006-01-02"), pub.In(announce.IST).Format("2006-01-02")
-	bars, _, err := pricesync.FindBars(ctx, ev, a.Source, a.Symbol, a.ScripCode, a.ISIN, from, to)
-	return bars, err
+	isin := a.ISIN
+	if isins != nil {
+		if got, err := isins.ISINFor(ctx, a.ISIN, a.Symbol, a.ScripCode); err == nil && got != "" {
+			isin = got
+		}
+	}
+	s, err := pricesync.StockBars(ctx, ev, up, isin, a.Source, a.Symbol, a.ScripCode, from, to)
+	if err != nil {
+		return nil, err
+	}
+	if note := s.Note(); note != "" && up != nil {
+		logger.Printf("daily bars %s (%s, %d upstox + %d bhavcopy): %s", a.Company, s.Src, s.Upstox, s.Bhav, note)
+	}
+	return s.Bars, nil
 }
 
-// preMoveLine describes how the stock moved before the filing, from the stored daily closes (D-084).
-func preMoveLine(ctx context.Context, ev *store.Eval, a announce.Announcement) string {
+// preMoveLine describes how the stock moved before the filing, from daily closes (D-084).
+func preMoveLine(ctx context.Context, barsOf func(context.Context, announce.Announcement) ([]evaluator.Bar, error), a announce.Announcement) string {
 	pub := a.DisseminatedAt
 	if pub.IsZero() {
 		pub = time.Now()
 	}
-	bars, err := filingBars(ctx, ev, a)
+	bars, err := barsOf(ctx, a)
 	if err != nil {
 		return ""
 	}

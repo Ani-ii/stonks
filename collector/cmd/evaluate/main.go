@@ -33,6 +33,7 @@ import (
 	"stonks/pricesync"
 	"stonks/report"
 	"stonks/store"
+	"stonks/upstox"
 )
 
 var ist = time.FixedZone("IST", 5*3600+30*60)
@@ -51,6 +52,7 @@ func main() {
 	fetch := flag.Bool("fetch", true, "download missing price files")
 	useBSE := flag.Bool("bse", true, "also download BSE bhavcopy (URL unverified)")
 	before := flag.Int("days-before", 45, "calendar days of history to load before the first filing")
+	useUpstox := flag.Bool("upstox", true, "take Nifty 50 daily bars from Upstox first when UPSTOX_ANALYTICS_TOKEN is set (D-108)")
 	redo := flag.Bool("redo", false, "re-score signals that already have an outcome")
 	pause := flag.Duration("pause", 700*time.Millisecond, "pause between downloads")
 	nseBase := flag.String("nse-base", prices.NSEBase, "NSE archive base URL (for tests)")
@@ -113,6 +115,23 @@ func main() {
 		cfg := evaluator.Config{TargetPct: *target, StopPct: *stop, CostPct: *cost, NeutralBand: *band, VolDays: 20, MinRelVolume: *minVol}
 		fmt.Printf("\nScoring %d signals (target %.1f%%, stop %.1f%%, cost %.1f%%, neutral band %.1f%%, index %s)\n\n",
 			len(rows), *target, *stop, *cost, *band, *indexName)
+		// Nifty 50 for the whole run, read once: Upstox daily candles first, the NSE index file filling missing
+		// days (G2, D-108).
+		var daily pricesync.Daily
+		if tok := os.Getenv("UPSTOX_ANALYTICS_TOKEN"); tok != "" && *useUpstox {
+			daily = upstox.New(tok)
+		}
+		idx, err := pricesync.IndexBars(ctx, ev, daily, *indexName, first.AddDate(0, 0, -60).Format(day), to.Format(day))
+		if err != nil {
+			log.Fatalf("index prices: %v", err)
+		}
+		if daily != nil {
+			fmt.Printf("Index %s: %d days from Upstox, %d from the index file", *indexName, idx.Upstox, idx.Bhav)
+			if note := idx.Note(); note != "" {
+				fmt.Printf(" (%s)", note)
+			}
+			fmt.Println()
+		}
 		for _, r := range rows {
 			if ctx.Err() != nil {
 				break
@@ -123,10 +142,7 @@ func main() {
 			if err != nil {
 				log.Fatalf("prices: %v", err)
 			}
-			index, err := ev.Bars(ctx, "IDX", *indexName, from, till)
-			if err != nil {
-				log.Fatalf("index prices: %v", err)
-			}
+			index := pricesync.Between(idx.Bars, from, till)
 			sig := evaluator.Signal{Symbol: r.Symbol, Direction: strings.ToUpper(r.Direction), PublishedAt: pub}
 			res := evaluator.Evaluate(sig, stock, index, cfg)
 			if err := ev.SaveOutcome(ctx, r.SignalID, src, res, time.Now()); err != nil {

@@ -138,7 +138,7 @@ func (t *Trader) OpenNext(ctx context.Context, signalID int64, a announce.Announ
 const dateFmt = "2006-01-02"
 
 // IndexKey is the Nifty 50 on Upstox: a weekday without index candles was an exchange holiday.
-const IndexKey = "NSE_INDEX|Nifty 50"
+const IndexKey = upstox.Nifty50
 
 // SettleDue judges every open trade whose session has closed and replies with the result under its entry.
 func (t *Trader) SettleDue(ctx context.Context) {
