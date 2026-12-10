@@ -167,7 +167,7 @@ func main() {
 				syncOnce(ctx, ev, logger)
 			}
 		}()
-		// Daily bars from Upstox first, the bhavcopy filling missing days (G2, D-108).
+		// Daily bars from Upstox and the bhavcopy, which wins on shared days (G2, D-108, D-110).
 		var daily pricesync.Daily
 		var isins *store.SQLite
 		if up != nil {
@@ -291,7 +291,7 @@ func syncOnce(ctx context.Context, ev *store.Eval, logger *log.Logger) {
 }
 
 // filingBars returns the daily bars of the filing's stock from 60 days before it to its day: Upstox daily
-// candles by ISIN with the bhavcopy filling missing days, or the bhavcopy alone without Upstox (D-108).
+// candles by ISIN merged with the bhavcopy (pricesync.Merge), or the bhavcopy alone without Upstox (D-108).
 func filingBars(ctx context.Context, ev *store.Eval, up pricesync.Daily, isins *store.SQLite, a announce.Announcement, logger *log.Logger) ([]evaluator.Bar, error) {
 	pub := a.DisseminatedAt
 	if pub.IsZero() {

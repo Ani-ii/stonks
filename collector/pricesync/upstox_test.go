@@ -67,16 +67,51 @@ func TestMergeAndCandleDates(t *testing.T) {
 	if up[0].Date != "2026-12-08" || up[1].Date != "2026-12-07" {
 		t.Fatalf("candle dates must be IST days: %+v", up)
 	}
-	bhav := []evaluator.Bar{{Date: "2026-12-07", Close: 99.05}, {Date: "2026-12-08", Close: 101}, {Date: "2026-12-09", Close: 102}}
+	bhav := []evaluator.Bar{{Date: "2026-12-07", Open: 98, High: 100, Low: 97, Close: 99.05}, {Date: "2026-12-08", Open: 99, High: 101, Low: 98, Close: 101}, {Date: "2026-12-09", Open: 101, Close: 102}}
 	s := Merge(up, bhav)
 	if got := dates(s.Bars); len(got) != 3 || got[0] != "2026-12-07" || got[2] != "2026-12-09" {
 		t.Fatalf("sorted union expected: %v", got)
 	}
-	if s.Upstox != 2 || s.Bhav != 1 || s.Bars[1].Close != 100 {
-		t.Errorf("Upstox wins on shared days, bhavcopy fills the rest: %+v", s)
+	if s.Upstox != 0 || s.Bhav != 3 || s.Bars[1].Close != 101 || len(s.Adjusted) != 0 {
+		t.Errorf("the bhavcopy wins on shared days: %+v", s)
 	}
 	if len(s.Mismatch) != 1 || s.Mismatch[0] != "2026-12-08" {
 		t.Errorf("only 8 Dec differs by more than %.1f%%: %v", MaxCloseDiffPct, s.Mismatch)
+	}
+}
+
+// Tech Mahindra's 1:1 bonus (ex 30 Nov 2026, real bhavcopy and Upstox prices): Upstox halves the earlier days,
+// the bhavcopy does not. Using the raw 1813.90 would show a 48% fall (D-110).
+func TestMergeKeepsUpstoxOnAdjustedDays(t *testing.T) {
+	up := []evaluator.Bar{{Date: "2026-11-26", Open: 905.1, High: 929, Low: 902.5, Close: 927.4},
+		{Date: "2026-11-27", Open: 931.6, High: 934.7, Low: 907, Close: 907},
+		{Date: "2026-11-30", Open: 911, High: 950.5, Low: 897.9, Close: 950.5}}
+	bhav := []evaluator.Bar{{Date: "2026-11-27", Open: 1863.3, High: 1869.4, Low: 1813.9, Close: 1813.9},
+		{Date: "2026-11-30", Open: 911, High: 950.5, Low: 897.9, Close: 950.5}}
+	s := Merge(up, bhav)
+	if len(s.Bars) != 3 || s.Bars[1].Close != 907 || s.Bars[2].Close != 950.5 {
+		t.Fatalf("adjusted day from Upstox: %+v", s.Bars)
+	}
+	if len(s.Adjusted) != 1 || s.Adjusted[0] != "2026-11-27" || len(s.Mismatch) != 0 || s.Upstox != 2 || s.Bhav != 1 {
+		t.Errorf("%+v", s)
+	}
+}
+
+// Newest day, real prices of 10 Dec 2026: the same high and low, but a provisional open (UHTL) or close
+// (INE0T7B01010). The official bhavcopy prices win (D-110).
+func TestMergeProvisionalNewestDay(t *testing.T) {
+	for _, c := range [][2]evaluator.Bar{
+		{{Open: 225.7, High: 230.3, Low: 225.7, Close: 225.7}, {Open: 230.3, High: 230.3, Low: 225.7, Close: 225.7}},
+		{{Open: 43, High: 44.2, Low: 42, Close: 42}, {Open: 43, High: 44.2, Low: 42, Close: 43}},
+	} {
+		s := Merge(c[:1], c[1:])
+		if len(s.Bars) != 1 || s.Bars[0] != c[1] || len(s.Adjusted) != 0 {
+			t.Errorf("want the bhavcopy bar %+v, got %+v", c[1], s)
+		}
+	}
+	// A bhavcopy row without all prices cannot be used: keep Upstox.
+	if s := Merge([]evaluator.Bar{{Open: 43, High: 44, Low: 42, Close: 42}}, []evaluator.Bar{{Close: 43}}); s.Bars[0].Close != 42 || s.Upstox != 1 || s.Bhav != 0 {
+		t.Errorf("incomplete row: %+v", s)
 	}
 }
 
@@ -98,11 +133,11 @@ func TestStockBars(t *testing.T) {
 		t.Fatalf("NSE upstox + NSE bhavcopy: %+v", s)
 	}
 
-	// NSE unknown at Upstox -> BSE key; BSE bhavcopy fills.
+	// NSE unknown at Upstox -> BSE key; BSE bhavcopy wins and fills.
 	f = &fakeDaily{err: map[string]error{"NSE_EQ|" + isin: errors.New("upstox http 400")},
 		data: map[string][]upstox.Candle{"BSE_EQ|" + isin: {candle("2026-12-09", 205)}}}
 	s, _ = StockBars(ctx, ev, f, isin, "BSE", "", "500001", "2026-11-01", "2026-12-10")
-	if s.Src != "BSE" || s.Upstox != 1 || s.Bhav != 1 || len(f.calls) != 2 {
+	if s.Src != "BSE" || s.Upstox != 0 || s.Bhav != 2 || len(f.calls) != 2 {
 		t.Fatalf("BSE fallback: %+v calls %v", s, f.calls)
 	}
 
@@ -138,7 +173,7 @@ func TestIndexBars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Upstox != 2 || s.Bhav != 1 || len(s.Bars) != 3 || s.Src != "IDX" || len(s.Mismatch) != 0 {
+	if s.Upstox != 1 || s.Bhav != 2 || len(s.Bars) != 3 || s.Src != "IDX" || len(s.Mismatch) != 0 {
 		t.Fatalf("index merged: %+v", s)
 	}
 	if b := Between(s.Bars, "2026-12-06", "2026-12-08"); len(b) != 1 || b[0].Date != "2026-12-08" {

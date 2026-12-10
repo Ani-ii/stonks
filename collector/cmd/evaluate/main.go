@@ -52,7 +52,7 @@ func main() {
 	fetch := flag.Bool("fetch", true, "download missing price files")
 	useBSE := flag.Bool("bse", true, "also download BSE bhavcopy (URL unverified)")
 	before := flag.Int("days-before", 45, "calendar days of history to load before the first filing")
-	useUpstox := flag.Bool("upstox", true, "take Nifty 50 daily bars from Upstox first when UPSTOX_ANALYTICS_TOKEN is set (D-108)")
+	useUpstox := flag.Bool("upstox", true, "add Nifty 50 daily bars from Upstox for days the index file lacks, when UPSTOX_ANALYTICS_TOKEN is set (D-108, D-110)")
 	redo := flag.Bool("redo", false, "re-score signals that already have an outcome")
 	pause := flag.Duration("pause", 700*time.Millisecond, "pause between downloads")
 	nseBase := flag.String("nse-base", prices.NSEBase, "NSE archive base URL (for tests)")
@@ -115,8 +115,8 @@ func main() {
 		cfg := evaluator.Config{TargetPct: *target, StopPct: *stop, CostPct: *cost, NeutralBand: *band, VolDays: 20, MinRelVolume: *minVol}
 		fmt.Printf("\nScoring %d signals (target %.1f%%, stop %.1f%%, cost %.1f%%, neutral band %.1f%%, index %s)\n\n",
 			len(rows), *target, *stop, *cost, *band, *indexName)
-		// Nifty 50 for the whole run, read once: Upstox daily candles first, the NSE index file filling missing
-		// days (G2, D-108).
+		// Nifty 50 for the whole run, read once: Upstox daily candles merged with the NSE index file,
+		// which wins on shared days (G2, D-108, D-110).
 		var daily pricesync.Daily
 		if tok := os.Getenv("UPSTOX_ANALYTICS_TOKEN"); tok != "" && *useUpstox {
 			daily = upstox.New(tok)

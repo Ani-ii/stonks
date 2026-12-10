@@ -22,32 +22,45 @@ type Daily interface {
 // used instead.
 var UpstoxWait = 5 * time.Second
 
-// Series is a daily series taken from Upstox first, with the bhavcopy filling the days Upstox does not have
-// (G2, D-108). Upstox publishes a session only after the day (sometimes after midnight); the bhavcopy often
-// comes earlier in the evening, so the latest day may come from the bhavcopy.
+// Series is a daily series from Upstox and the bhavcopy together (G2, D-108). On a day both have, the bhavcopy
+// wins: the open and close Upstox shows for its newest session can differ from the official one (U-38). The exception is
+// a day Upstox has rescaled for a later bonus or split, where the raw bhavcopy price would look like a crash
+// (D-110).
 type Series struct {
 	Bars     []evaluator.Bar
-	Upstox   int      // days from Upstox
-	Bhav     int      // days filled from the bhavcopy
+	Upstox   int      // days taken from Upstox
+	Bhav     int      // days taken from the bhavcopy
 	Src      string   // exchange of the stock bars ("NSE"/"BSE"), "IDX" for the index, "" when none
-	Mismatch []string // days on both sources whose closes differ by more than MaxCloseDiffPct
+	Mismatch []string // shared days whose closes differ by more than MaxCloseDiffPct (bhavcopy used)
+	Adjusted []string // shared days rescaled by Upstox for a bonus or split (Upstox used)
 	UpErr    error    // Upstox failed or was not asked; the series is the bhavcopy only
 }
 
 // MaxCloseDiffPct is the close difference between Upstox and the bhavcopy that is logged as a mismatch.
 const MaxCloseDiffPct = 0.1
 
-// Note is a short log line about where the series came from ("" when it is Upstox only and matched).
+// AdjustedDiffPct is the difference of both high and low, in the same direction, above which Upstox has
+// rescaled the day (bonus, split).
+const AdjustedDiffPct = 0.5
+
+// rescaled reports whether u is b at another price scale. It looks at high and low only: on the newest day
+// Upstox's open and close can be provisional (U-38).
+func rescaled(u, b evaluator.Bar) bool {
+	h, l := (u.High/b.High-1)*100, (u.Low/b.Low-1)*100
+	return (h > AdjustedDiffPct && l > AdjustedDiffPct) || (h < -AdjustedDiffPct && l < -AdjustedDiffPct)
+}
+
+// Note is a short log line about what was unusual in the series ("" when both sources agreed).
 func (s Series) Note() string {
 	var p []string
 	if s.UpErr != nil {
 		p = append(p, "upstox: "+s.UpErr.Error())
 	}
-	if s.Bhav > 0 && s.Upstox > 0 {
-		p = append(p, fmt.Sprintf("%d day(s) from the bhavcopy", s.Bhav))
-	}
 	if len(s.Mismatch) > 0 {
-		p = append(p, "close differs from the bhavcopy on "+strings.Join(s.Mismatch, ", "))
+		p = append(p, "upstox close differs, bhavcopy used on "+strings.Join(s.Mismatch, ", "))
+	}
+	if n := len(s.Adjusted); n > 0 {
+		p = append(p, fmt.Sprintf("%d day(s) adjusted by upstox for a bonus or split, last %s", n, s.Adjusted[n-1]))
 	}
 	return strings.Join(p, "; ")
 }
@@ -64,7 +77,8 @@ func CandleBars(c []upstox.Candle) []evaluator.Bar {
 	return out
 }
 
-// Merge returns the Upstox bars plus the bhavcopy bars of the days Upstox lacks, oldest first.
+// Merge returns the days of both sources, oldest first. The bhavcopy wins on shared days, except where Upstox
+// has rescaled the day or the bhavcopy row lacks a price.
 func Merge(up, bhav []evaluator.Bar) Series {
 	byDay := make(map[string]evaluator.Bar, len(up)+len(bhav))
 	var s Series
@@ -73,26 +87,33 @@ func Merge(up, bhav []evaluator.Bar) Series {
 	}
 	s.Upstox = len(byDay)
 	for _, b := range bhav {
-		u, ok := byDay[b.Date]
-		if !ok {
-			byDay[b.Date] = b
-			s.Bhav++
-			continue
+		if u, ok := byDay[b.Date]; ok {
+			if b.Open <= 0 || b.High <= 0 || b.Low <= 0 || b.Close <= 0 {
+				continue
+			}
+			if rescaled(u, b) {
+				s.Adjusted = append(s.Adjusted, b.Date)
+				continue
+			}
+			if math.Abs(u.Close/b.Close-1)*100 > MaxCloseDiffPct {
+				s.Mismatch = append(s.Mismatch, b.Date)
+			}
+			s.Upstox--
 		}
-		if b.Close > 0 && math.Abs(u.Close/b.Close-1)*100 > MaxCloseDiffPct {
-			s.Mismatch = append(s.Mismatch, b.Date)
-		}
+		byDay[b.Date] = b
+		s.Bhav++
 	}
 	for _, b := range byDay {
 		s.Bars = append(s.Bars, b)
 	}
 	sort.Slice(s.Bars, func(i, j int) bool { return s.Bars[i].Date < s.Bars[j].Date })
 	sort.Strings(s.Mismatch)
+	sort.Strings(s.Adjusted)
 	return s
 }
 
-// IndexBars returns the Nifty 50 daily bars from..to: Upstox (`NSE_INDEX|Nifty 50`), then the NSE index file
-// stored as IDX. Other index names, or up == nil, use the stored file only.
+// IndexBars returns the Nifty 50 daily bars from..to: Upstox (`NSE_INDEX|Nifty 50`) merged with the NSE index
+// file stored as IDX. Other index names, or up == nil, use the stored file only.
 func IndexBars(ctx context.Context, ev *store.Eval, up Daily, name, from, to string) (Series, error) {
 	bhav, err := ev.Bars(ctx, "IDX", name, from, to)
 	if err != nil {
@@ -116,8 +137,8 @@ func IndexBars(ctx context.Context, ev *store.Eval, up Daily, name, from, to str
 	return s, nil
 }
 
-// StockBars returns the stock's daily bars from..to: Upstox by ISIN (NSE, then BSE), with the bhavcopy of the
-// same exchange filling missing days. Without Upstox candles (no client, no ISIN, unknown instrument, error)
+// StockBars returns the stock's daily bars from..to: Upstox by ISIN (NSE, then BSE) merged with the bhavcopy of
+// the same exchange. Without Upstox candles (no client, no ISIN, unknown instrument, error)
 // it is FindBars on the bhavcopy, as before D-108.
 func StockBars(ctx context.Context, ev *store.Eval, up Daily, isin, source, symbol, scrip, from, to string) (Series, error) {
 	upErr := fmt.Errorf("not asked")
