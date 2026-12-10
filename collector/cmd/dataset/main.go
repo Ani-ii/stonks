@@ -6,6 +6,7 @@
 //	go run ./cmd/dataset -db ~/spike/collector.db -backfill           # snapshot signals that have no row
 //	go run ./cmd/dataset -db ~/spike/collector.db -instruments        # refresh the Upstox instrument list (ISINs)
 //	go run ./cmd/dataset -db ~/spike/collector.db -label 500          # label up to 500 rows (UPSTOX_ANALYTICS_TOKEN)
+//	go run ./cmd/dataset -db ~/spike/<copy>.db -fix-premove           # recompute pre-move features, bonus/split adjusted
 //	go run ./cmd/dataset -db ~/spike/collector.db -csv ~/dataset.csv  # export
 package main
 
@@ -44,6 +45,7 @@ func main() {
 	backfill := flag.Bool("backfill", false, "store features for signals that have none (pre-move from stored daily closes; no live quote)")
 	instruments := flag.Bool("instruments", false, "refresh the Upstox instrument list (ISIN lookups, D-107) before the other steps")
 	retry := flag.Bool("retry-no-upstox", false, "put rows labelled no_upstox back to pending (after -instruments found more ISINs)")
+	fix := flag.Bool("fix-premove", false, "recompute stored pre-move features with bonus/split adjusted prices (needs UPSTOX_ANALYTICS_TOKEN; changes existing rows, D-111)")
 	label := flag.Int("label", 0, "label up to this many pending rows from Upstox candles (needs UPSTOX_ANALYTICS_TOKEN)")
 	csvPath := flag.String("csv", "", "write all rows (features + labels) to this CSV file")
 	flag.Parse()
@@ -84,13 +86,25 @@ func main() {
 		logger.Printf("retry: %d no_upstox rows back to pending", n)
 	}
 
+	// Official bhavcopy prices, with bonus/split adjusted history from Upstox when there is a token (D-111).
+	var daily pricesync.Daily
+	if tok := os.Getenv("UPSTOX_ANALYTICS_TOKEN"); tok != "" {
+		daily = &pricesync.RangeCache{D: upstox.New(tok), From: time.Now().AddDate(0, 0, -180).Format("2006-01-02"),
+			To: time.Now().AddDate(0, 0, 1).Format("2006-01-02"), Pause: 130 * time.Millisecond}
+	}
+	barsOf := func(ctx context.Context, source, symbol, scrip, isin string, filed time.Time) (pricesync.Series, error) {
+		if got, err := st.ISINFor(ctx, isin, symbol, scrip); err == nil && got != "" {
+			isin = got
+		}
+		filed = filed.In(announce.IST)
+		return pricesync.AdjustedBars(ctx, ev, daily, isin, source, symbol, scrip, filed.AddDate(0, 0, -60).Format("2006-01-02"), filed.Format("2006-01-02"))
+	}
+
 	if *backfill {
 		snap := &dataset.Snapshotter{Save: st.SaveFeatures, Now: time.Now,
 			Bars: func(ctx context.Context, a announce.Announcement) ([]evaluator.Bar, error) {
-				from := a.DisseminatedAt.AddDate(0, 0, -60).Format("2006-01-02")
-				to := a.DisseminatedAt.In(announce.IST).Format("2006-01-02")
-				bars, _, err := pricesync.FindBars(ctx, ev, a.Source, a.Symbol, a.ScripCode, a.ISIN, from, to)
-				return bars, err
+				s, err := barsOf(ctx, a.Source, a.Symbol, a.ScripCode, a.ISIN, a.DisseminatedAt)
+				return s.Bars, err
 			}}
 		total := 0
 		for ctx.Err() == nil {
@@ -108,6 +122,47 @@ func main() {
 			}
 		}
 		logger.Printf("backfill: stored features for %d signals", total)
+	}
+
+	if *fix {
+		if daily == nil {
+			die("UPSTOX_ANALYTICS_TOKEN is not set. Run: source ~/.stonks.env")
+		}
+		list, err := st.MLFeatureRows(ctx)
+		if err != nil {
+			die("fix: %v", err)
+		}
+		fixed, skipped := 0, 0
+		for _, r := range list {
+			if ctx.Err() != nil {
+				die("fix: stopped after %d rows", fixed)
+			}
+			filed := time.UnixMilli(r.DisseminateMs)
+			s, err := barsOf(ctx, r.Source, r.Symbol, r.ScripCode, r.ISIN, filed)
+			if err != nil {
+				die("fix: signal %d: %v", r.SignalID, err)
+			}
+			if s.UpErr != nil { // no adjusted history: leave the row as it is
+				skipped++
+				if s.CutAt != "" {
+					logger.Printf("fix: signal %d %s: NOT fixed, %s", r.SignalID, r.Company, s.Note())
+				}
+				continue
+			}
+			js, changed, err := dataset.FixPreMove(r.FeaturesJSON, s.Bars, filed)
+			if err != nil {
+				die("fix: signal %d: %v", r.SignalID, err)
+			}
+			if !changed {
+				continue
+			}
+			if err := st.UpdateFeatures(ctx, r.SignalID, js); err != nil {
+				die("fix: signal %d: %v", r.SignalID, err)
+			}
+			fixed++
+			logger.Printf("fix: signal %d %s (%d adjusted days)", r.SignalID, r.Company, len(s.Adjusted))
+		}
+		logger.Printf("fix: %d of %d rows changed, %d without Upstox history left as they were", fixed, len(list), skipped)
 	}
 
 	if *label > 0 {

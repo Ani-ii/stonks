@@ -183,3 +183,22 @@ func TestWorksBeforeEvaluatorEverRan(t *testing.T) {
 		t.Fatalf("empty scorecard: %v", sc)
 	}
 }
+
+// The pre-move features stored with the signal (bonus/split adjusted, D-111) win over the raw daily prices.
+func TestStoredPreMoveWins(t *testing.T) {
+	ro, path := newDB(t, true)
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO ml_rows (signal_id, feature_version, features_json, snapshot_ms)
+ VALUES (1, 1, '{"pre_as_of":"2026-11-27","pre_1d_pct":1.5,"pre_5d_pct":null}', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	var s Signal
+	get(t, New(ro).Handler(), "/v1/signals/1", 200, &s)
+	if s.PreMove == nil || s.PreMove.AsOf != "2026-11-27" || s.PreMove.Return1D == nil || *s.PreMove.Return1D != 1.5 || s.PreMove.Return5D != nil {
+		t.Fatalf("pre-move: %+v", s.PreMove)
+	}
+}

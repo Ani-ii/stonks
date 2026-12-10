@@ -158,6 +158,12 @@ func TestMissingPriceFileIsNotDidNotTrade(t *testing.T) {
 			t.Errorf("loaded=%v: asked %q, got %+v", c.loaded, asked, r)
 		}
 	}
+	// A bar is there (from Upstox) but the official file is not: still not scored (D-111).
+	sig := afterClose
+	sig.DayLoaded = func(string) bool { return false }
+	if r := Evaluate(sig, stockPair(100, 110, 113, 109, 112, 1000), index, DefaultConfig()); r.Status != StatusNoPrices {
+		t.Errorf("provisional entry day: %+v", r)
+	}
 }
 
 func TestThinStockUsesLastTradedClose(t *testing.T) {

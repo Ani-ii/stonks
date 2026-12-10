@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -223,10 +224,41 @@ func opt(ok bool, v float64) *float64 {
 	return &v
 }
 
-// enrich adds pre-move features (from stored daily prices, closes before the filing only) and the
+// storedPreMove reads the pre-move features the runner stored for a signal (ml_rows, D-105): bonus/split adjusted
+// since D-111. nil when there are none.
+func (s *Server) storedPreMove(ctx context.Context, id int64) (*PreMove, error) {
+	var js string
+	err := s.DB.QueryRowContext(ctx, `SELECT features_json FROM ml_rows WHERE signal_id = ?`, id).Scan(&js)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var f struct {
+		AsOf string   `json:"pre_as_of"`
+		R1   *float64 `json:"pre_1d_pct"`
+		R5   *float64 `json:"pre_5d_pct"`
+		R20  *float64 `json:"pre_20d_pct"`
+		High *float64 `json:"pre_from_20d_high_pct"`
+		Low  *float64 `json:"pre_from_20d_low_pct"`
+		Vol  *float64 `json:"pre_vol_20d_pct"`
+	}
+	if err := json.Unmarshal([]byte(js), &f); err != nil || f.AsOf == "" {
+		return nil, err
+	}
+	return &PreMove{AsOf: f.AsOf, Return1D: f.R1, Return5D: f.R5, Return20D: f.R20, Distance20DHigh: f.High, Distance20DLow: f.Low, Volatility20D: f.Vol}, nil
+}
+
+// enrich adds pre-move features (as stored for the signal, else from stored daily prices cut at a price jump;
+// closes before the filing only) and the
 // accuracy of each signal's scorecard group for its model.
 func (s *Server) enrich(ctx context.Context, sigs []Signal, withOutcomes bool) error {
 	hasPrices, err := s.hasTable(ctx, "prices")
+	if err != nil {
+		return err
+	}
+	hasML, err := s.hasTable(ctx, "ml_rows")
 	if err != nil {
 		return err
 	}
@@ -234,13 +266,19 @@ func (s *Server) enrich(ctx context.Context, sigs []Signal, withOutcomes bool) e
 	cards := map[string]evaluator.Card{}
 	for i := range sigs {
 		sg := &sigs[i]
-		if hasPrices {
+		if hasML {
+			if sg.PreMove, err = s.storedPreMove(ctx, sg.ID); err != nil {
+				return err
+			}
+		}
+		if hasPrices && sg.PreMove == nil {
 			pub := sg.Times.Exchange
 			from, to := pub.AddDate(0, 0, -60).Format("2006-01-02"), pub.AddDate(0, 0, 1).Format("2006-01-02")
 			bars, _, err := pricesync.FindBars(ctx, ev, sg.Filing.Source, sg.Filing.Symbol, sg.Filing.ScripCode, sg.Filing.ISIN, from, to)
 			if err != nil {
 				return err
 			}
+			bars, _ = pricesync.SinceJump(bars)
 			if f, asOf := evaluator.PreMoveAt(bars, pub); asOf != "" {
 				sg.PreMove = &PreMove{AsOf: asOf,
 					Return1D: opt(f.HasReturn1D, f.Return1D), Return5D: opt(f.HasReturn5D, f.Return5D), Return20D: opt(f.HasReturn20D, f.Return20D),

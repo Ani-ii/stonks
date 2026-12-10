@@ -112,14 +112,7 @@ func Build(in Input) Features {
 	f.SignalAfterS = int64(in.Created.Sub(a.DisseminatedAt).Seconds())
 
 	if len(in.Bars) > 0 {
-		p, asOf := evaluator.PreMoveAt(in.Bars, a.DisseminatedAt)
-		f.PreAsOf = asOf
-		f.Pre1DPct = opt(p.Return1D, p.HasReturn1D)
-		f.Pre5DPct = opt(p.Return5D, p.HasReturn5D)
-		f.Pre20DPct = opt(p.Return20D, p.HasReturn20D)
-		f.PreFromHighPct = opt(p.Distance20DHigh, p.HasDistance20DHigh)
-		f.PreFromLowPct = opt(p.Distance20DLow, p.HasDistance20DLow)
-		f.PreVol20DPct = opt(p.Volatility20D, p.HasVolatility20D)
+		f.setPreMove(in.Bars, a.DisseminatedAt)
 	}
 	if q := in.Quote; q != nil && !q.TradeTime.IsZero() && q.PrevClose > 0 &&
 		q.TradeTime.In(IST).Format("2006-01-02") == in.Created.In(IST).Format("2006-01-02") {
@@ -127,6 +120,50 @@ func Build(in Input) Features {
 		f.TodayPct = &v
 	}
 	return f
+}
+
+func (f *Features) setPreMove(bars []evaluator.Bar, filed time.Time) {
+	p, asOf := evaluator.PreMoveAt(bars, filed)
+	f.PreAsOf = asOf
+	f.Pre1DPct = opt(p.Return1D, p.HasReturn1D)
+	f.Pre5DPct = opt(p.Return5D, p.HasReturn5D)
+	f.Pre20DPct = opt(p.Return20D, p.HasReturn20D)
+	f.PreFromHighPct = opt(p.Distance20DHigh, p.HasDistance20DHigh)
+	f.PreFromLowPct = opt(p.Distance20DLow, p.HasDistance20DLow)
+	f.PreVol20DPct = opt(p.Volatility20D, p.HasVolatility20D)
+}
+
+// FixPreMove recomputes the pre-move features of a stored row from better bars (D-111), using only bars up to
+// the day the row used (pre_as_of), so it never knows more than the original. It returns the new JSON and
+// whether a value changed by more than 0.01 points or was missing before.
+func FixPreMove(featuresJSON string, bars []evaluator.Bar, filed time.Time) (string, bool, error) {
+	var f Features
+	if err := json.Unmarshal([]byte(featuresJSON), &f); err != nil {
+		return "", false, err
+	}
+	var upTo []evaluator.Bar
+	for _, b := range bars {
+		if b.Date <= f.PreAsOf {
+			upTo = append(upTo, b)
+		}
+	}
+	g := f
+	g.setPreMove(upTo, filed)
+	if f.PreAsOf == "" || g.PreAsOf != f.PreAsOf {
+		return featuresJSON, false, nil
+	}
+	changed := false
+	for _, v := range [][2]*float64{{f.Pre1DPct, g.Pre1DPct}, {f.Pre5DPct, g.Pre5DPct}, {f.Pre20DPct, g.Pre20DPct},
+		{f.PreFromHighPct, g.PreFromHighPct}, {f.PreFromLowPct, g.PreFromLowPct}, {f.PreVol20DPct, g.PreVol20DPct}} {
+		if (v[0] == nil) != (v[1] == nil) || (v[0] != nil && math.Abs(*v[0]-*v[1]) > 0.01) {
+			changed = true
+		}
+	}
+	if !changed {
+		return featuresJSON, false, nil
+	}
+	b, err := json.Marshal(g)
+	return string(b), true, err
 }
 
 // Session names the part of the trading week a filing came in.

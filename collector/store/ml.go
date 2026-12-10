@@ -201,6 +201,44 @@ func (s *SQLite) MLExport(ctx context.Context) ([]MLExportRow, error) {
 	return out, rows.Err()
 }
 
+// MLFeatureRow is a stored feature row with what is needed to look up its stock's prices.
+type MLFeatureRow struct {
+	SignalID      int64
+	FeaturesJSON  string
+	Source        string
+	Symbol        string
+	ScripCode     string
+	ISIN          string
+	Company       string
+	DisseminateMs int64
+}
+
+// MLFeatureRows returns every row in signal order.
+func (s *SQLite) MLFeatureRows(ctx context.Context) ([]MLFeatureRow, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.signal_id, m.features_json, a.source, COALESCE(a.symbol,''), COALESCE(a.scrip_code,''),
+ COALESCE(a.isin,''), COALESCE(a.company,''), a.disseminated_ms
+ FROM ml_rows m JOIN signals sg ON sg.id = m.signal_id JOIN announcements a ON a.id = sg.announcement_id ORDER BY m.signal_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MLFeatureRow
+	for rows.Next() {
+		var r MLFeatureRow
+		if err := rows.Scan(&r.SignalID, &r.FeaturesJSON, &r.Source, &r.Symbol, &r.ScripCode, &r.ISIN, &r.Company, &r.DisseminateMs); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// UpdateFeatures replaces the stored features of a row (D-111); the label is not touched.
+func (s *SQLite) UpdateFeatures(ctx context.Context, signalID int64, featuresJSON string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE ml_rows SET features_json = ? WHERE signal_id = ?`, featuresJSON, signalID)
+	return err
+}
+
 // MLCounts counts rows by label status.
 func (s *SQLite) MLCounts(ctx context.Context) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT label_status, COUNT(*) FROM ml_rows GROUP BY label_status`)

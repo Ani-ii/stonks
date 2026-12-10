@@ -67,6 +67,9 @@ func TestMergeAndCandleDates(t *testing.T) {
 	if up[0].Date != "2026-12-08" || up[1].Date != "2026-12-07" {
 		t.Fatalf("candle dates must be IST days: %+v", up)
 	}
+	if w := CandleBars([]upstox.Candle{candle("2026-11-08", 100), candle("2026-11-07", 99)}); len(w) != 0 {
+		t.Errorf("weekend sessions are left out: %+v", w)
+	}
 	bhav := []evaluator.Bar{{Date: "2026-12-07", Open: 98, High: 100, Low: 97, Close: 99.05}, {Date: "2026-12-08", Open: 99, High: 101, Low: 98, Close: 101}, {Date: "2026-12-09", Open: 101, Close: 102}}
 	s := Merge(up, bhav)
 	if got := dates(s.Bars); len(got) != 3 || got[0] != "2026-12-07" || got[2] != "2026-12-09" {
@@ -124,7 +127,7 @@ func TestStockBars(t *testing.T) {
 	save(t, ev, "BSE", "500001", isin, "2026-12-10", 206)
 
 	// Upstox NSE: two days; the bhavcopy of NSE adds 9 Dec (the BSE file is not mixed in).
-	f := &fakeDaily{data: map[string][]upstox.Candle{"NSE_EQ|" + isin: {candle("2026-12-08", 104), candle("2026-12-05", 103)}}}
+	f := &fakeDaily{data: map[string][]upstox.Candle{"NSE_EQ|" + isin: {candle("2026-12-08", 104), candle("2026-12-04", 103)}}}
 	s, err := StockBars(ctx, ev, f, isin, "BSE", "", "500001", "2026-11-01", "2026-12-10")
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +171,7 @@ func TestIndexBars(t *testing.T) {
 	save(t, ev, "IDX", "Nifty 50", "", "2026-12-08", 24000)
 	save(t, ev, "IDX", "Nifty 50", "", "2026-12-09", 24100)
 
-	f := &fakeDaily{data: map[string][]upstox.Candle{upstox.Nifty50: {candle("2026-12-08", 24000), candle("2026-12-05", 23900)}}}
+	f := &fakeDaily{data: map[string][]upstox.Candle{upstox.Nifty50: {candle("2026-12-08", 24000), candle("2026-12-04", 23900)}}}
 	s, err := IndexBars(ctx, ev, f, "Nifty 50", "2026-11-01", "2026-12-10")
 	if err != nil {
 		t.Fatal(err)
@@ -191,5 +194,69 @@ func TestIndexBars(t *testing.T) {
 	f = &fakeDaily{}
 	if _, err := IndexBars(ctx, ev, f, "Nifty 500", "2026-11-01", "2026-12-10"); err != nil || len(f.calls) != 0 {
 		t.Fatalf("other index must not ask Upstox: %v %v", err, f.calls)
+	}
+}
+
+// Varvee Global's split (ex 27 Nov 2026) changed the ISIN: the scrip code has both scales in the bhavcopy,
+// Upstox has the whole history adjusted under the new ISIN (D-111).
+func TestAdjustedBarsAcrossISINChange(t *testing.T) {
+	ctx := context.Background()
+	ev := evalDB(t)
+	save(t, ev, "BSE", "514274", "INE273D01027", "2026-11-25", 54.28)
+	save(t, ev, "BSE", "514274", "INE273D01027", "2026-11-26", 52.62)
+	save(t, ev, "BSE", "514274", "INE273D01035", "2026-11-27", 21.12)
+	flat := func(date string, c float64) upstox.Candle {
+		x := candle(date, c)
+		x.Open, x.High, x.Low = c, c, c
+		return x
+	}
+	// Upstox lacks 25 Nov: its raw price is at the old scale and must not be mixed in.
+	newest := flat("2026-11-27", 21.12)
+	newest.Close = 21.5 // provisional
+	f := &fakeDaily{data: map[string][]upstox.Candle{"BSE_EQ|INE273D01035": {newest, flat("2026-11-26", 21.05)}}}
+	s, err := AdjustedBars(ctx, ev, f, "INE273D01035", "BSE", "", "514274", "2026-11-01", "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Src != "BSE" || len(s.Bars) != 2 || s.Bars[0].Close != 21.05 || s.Bars[1].Close != 21.12 {
+		t.Fatalf("adjusted 26 Nov, official 27 Nov, unscalable 25 Nov dropped: %+v", s)
+	}
+
+	// Upstox unavailable: the raw series starts again at the jump.
+	f = &fakeDaily{err: map[string]error{"BSE_EQ|INE273D01035": errors.New("timeout")}}
+	for _, up := range []Daily{f, nil} {
+		s, _ = AdjustedBars(ctx, ev, up, "INE273D01035", "BSE", "", "514274", "2026-11-01", "2026-12-01")
+		if len(s.Bars) != 1 || s.Bars[0].Date != "2026-11-27" || s.CutAt != "2026-11-27" || s.UpErr == nil {
+			t.Fatalf("cut at the jump: %+v", s)
+		}
+	}
+}
+
+func TestSinceJump(t *testing.T) {
+	b := func(d string, o, c float64) evaluator.Bar { return evaluator.Bar{Date: d, Open: o, Close: c} }
+	if got, cut := SinceJump([]evaluator.Bar{b("1", 100, 100), b("2", 112, 118), b("3", 103, 100)}); len(got) != 3 || cut != "" {
+		t.Errorf("ordinary moves stay: %v %q", got, cut)
+	}
+	if got, cut := SinceJump([]evaluator.Bar{b("1", 100, 100), b("2", 50, 51), b("3", 10, 10), b("4", 10, 11)}); len(got) != 2 || cut != "3" {
+		t.Errorf("cut at the last jump: %v %q", got, cut)
+	}
+}
+
+func TestRangeCache(t *testing.T) {
+	f := &fakeDaily{data: map[string][]upstox.Candle{"K": {candle("2026-12-07", 1), candle("2026-12-08", 2), candle("2026-12-09", 3)}},
+		err: map[string]error{"BAD": errors.New("http 400")}}
+	r := &RangeCache{D: f, From: "2026-11-01", To: "2026-12-31"}
+	a, _ := r.Daily(context.Background(), "K", "2026-12-08", "2026-12-08")
+	b, _ := r.Daily(context.Background(), "K", "2026-12-07", "2026-12-08")
+	if len(a) != 1 || a[0].Close != 2 || len(b) != 2 || len(f.calls) != 1 {
+		t.Errorf("one call, sliced: %v %v %v", a, b, f.calls)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := r.Daily(context.Background(), "BAD", "2026-12-07", "2026-12-08"); err == nil {
+			t.Error("the error must be returned")
+		}
+	}
+	if len(f.calls) != 2 {
+		t.Errorf("errors are remembered too: %v", f.calls)
 	}
 }

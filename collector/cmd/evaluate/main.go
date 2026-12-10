@@ -52,7 +52,7 @@ func main() {
 	fetch := flag.Bool("fetch", true, "download missing price files")
 	useBSE := flag.Bool("bse", true, "also download BSE bhavcopy (URL unverified)")
 	before := flag.Int("days-before", 45, "calendar days of history to load before the first filing")
-	useUpstox := flag.Bool("upstox", true, "add Nifty 50 daily bars from Upstox for days the index file lacks, when UPSTOX_ANALYTICS_TOKEN is set (D-108, D-110)")
+	useUpstox := flag.Bool("upstox", true, "use Upstox daily bars when UPSTOX_ANALYTICS_TOKEN is set: Nifty 50 days the index file lacks, and bonus/split adjusted stock history (D-108, D-110, D-111)")
 	redo := flag.Bool("redo", false, "re-score signals that already have an outcome")
 	pause := flag.Duration("pause", 700*time.Millisecond, "pause between downloads")
 	nseBase := flag.String("nse-base", prices.NSEBase, "NSE archive base URL (for tests)")
@@ -132,15 +132,33 @@ func main() {
 			}
 			fmt.Println()
 		}
+		// Stock bars: official bhavcopy prices, with the days before a bonus or split adjusted from Upstox (D-111).
+		var stocks pricesync.Daily
+		if daily != nil {
+			stocks = &pricesync.RangeCache{D: daily, From: first.AddDate(0, 0, -61).Format(day), To: last.AddDate(0, 0, 11).Format(day), Pause: 130 * time.Millisecond}
+		}
+		isins := store.New(db)
+		noUpstox := 0
 		for _, r := range rows {
 			if ctx.Err() != nil {
 				break
 			}
 			pub := time.UnixMilli(r.PublishedMs).In(ist)
 			from, till := pub.AddDate(0, 0, -60).Format(day), pub.AddDate(0, 0, 10).Format(day)
-			stock, src, err := pricesync.FindBars(ctx, ev, r.Source, r.Symbol, r.ScripCode, r.ISIN, from, till)
+			isin, err := isins.ISINFor(ctx, r.ISIN, r.Symbol, r.ScripCode)
+			if err != nil {
+				log.Fatalf("ISIN: %v", err)
+			}
+			series, err := pricesync.AdjustedBars(ctx, ev, stocks, isin, r.Source, r.Symbol, r.ScripCode, from, till)
 			if err != nil {
 				log.Fatalf("prices: %v", err)
+			}
+			stock, src := series.Bars, series.Src
+			if series.UpErr != nil && len(stock) > 0 {
+				noUpstox++
+			}
+			if len(series.Adjusted) > 0 || series.CutAt != "" {
+				fmt.Printf("%s: %s\n", r.Company, series.Note())
 			}
 			index := pricesync.Between(idx.Bars, from, till)
 			sig := evaluator.Signal{Symbol: r.Symbol, Direction: strings.ToUpper(r.Direction), PublishedAt: pub,
@@ -156,6 +174,9 @@ func main() {
 				log.Fatalf("save outcome: %v", err)
 			}
 			printLine(r, res)
+		}
+		if stocks != nil && noUpstox > 0 {
+			fmt.Printf("%d signals scored without Upstox history (bhavcopy only, cut at a price jump)\n", noUpstox)
 		}
 	}
 
