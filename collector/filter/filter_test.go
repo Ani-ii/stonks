@@ -84,3 +84,28 @@ func TestUnknownCategoryIsReviewNotSkip(t *testing.T) {
 		t.Fatalf("unknown categories must not be silently dropped: %+v", r)
 	}
 }
+
+// D-113: NSE's clarification notices are skipped only when nothing is attached.
+func TestClarificationNoticeWithoutAttachment(t *testing.T) {
+	const notice = "Clarification - Financial Results"
+	cases := []struct {
+		src, cat, sub, url, name string
+		want                     Decision
+	}{
+		{"NSE", notice, "", "", "", Skip},
+		{"NSE", notice, "", " ", "", Skip},
+		{"NSE", notice, "", "https://nsearchives.nseindia.com/corporate/x.pdf", "", Analyze},
+		{"NSE", notice, "", "", "x.pdf", Analyze},
+		{"NSE", "Reply to Clarification- Financial results", "", "https://nsearchives.nseindia.com/corporate/x.pdf", "", Analyze},
+		{"NSE", "Reply to Clarification- Financial results", "", "", "", Analyze},
+		{"NSE", "Financial Results Updates", "", "", "", Analyze},
+		{"BSE", "Result", "Financial Results", "", "", Analyze},
+		{"BSE", "Company Update", "Clarification", "", "", Review},
+	}
+	for _, c := range cases {
+		got := Classify(announce.Announcement{Source: c.src, Category: c.cat, Subcategory: c.sub, AttachmentURL: c.url, AttachmentName: c.name})
+		if got.Decision != c.want {
+			t.Errorf("%s %q / %q url=%q name=%q: got %v (%s), want %v", c.src, c.cat, c.sub, c.url, c.name, got.Decision, got.Reason, c.want)
+		}
+	}
+}

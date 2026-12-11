@@ -85,6 +85,12 @@ func Classify(a announce.Announcement) Result {
 			return Result{Skip, p}
 		}
 	}
+	// NSE's own notice that it asked a company about its results (D-113). Without an attachment there is
+	// nothing to analyse. The company's answer ("Reply to Clarification- Financial results") is still analysed.
+	if strings.HasPrefix(strings.TrimSpace(strings.ToLower(a.Category)), "clarification - financial results") &&
+		strings.TrimSpace(a.AttachmentURL) == "" && strings.TrimSpace(a.AttachmentName) == "" {
+		return Result{Skip, "exchange clarification notice, no attachment"}
+	}
 	for _, p := range append(append([]string{}, analyze...), analyzeMore...) {
 		if strings.Contains(text, p) {
 			return Result{Analyze, p}
