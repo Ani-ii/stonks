@@ -1,0 +1,31 @@
+1714 days 2020-01-01..2026-12-10, 3767 symbols, 0 rows with a wrong date skipped
+Nifty 50 missing on 0 days
+PR bundles on 1714 of 1714 days, 1139681 announcements of tracked stocks
+splits/bonuses applied 558, announced but not confirmed by the price 76, other overnight jumps neutralised 250
+1595833 rows, 66 features, 31s
+P1 as frozen                                 days  473 trades   9422 gross +0.784 net +0.334 (t +1.1) net-vs-universe +0.251 (t +1.7) win 48% unfilled 0% | rolled: turnover 79% net +0.428 (t +1.4) vs-universe +0.345 (t +2.3) | 25:+0.18/+0.16 26:+0.51/+0.35
+P1 at average price of day, both ways        days  473 trades   9407 gross +0.647 net +0.197 (t +0.6) net-vs-universe +0.118 (t +0.8) win 47% unfilled 1% | rolled: turnover 79% net +0.291 (t +0.9) vs-universe +0.212 (t +1.4) | 25:+0.01/-0.00 26:+0.41/+0.25
+P1 at closing prices, a session later        days  473 trades   9407 gross +0.621 net +0.171 (t +0.6) net-vs-universe +0.086 (t +0.6) win 47% unfilled 1% | rolled: turnover 79% net +0.265 (t +0.9) vs-universe +0.180 (t +1.2) | 25:-0.04/-0.05 26:+0.40/+0.23
+P1 skipping opens 4%+ up                     days  473 trades   9312 gross +0.792 net +0.342 (t +1.1) net-vs-universe +0.256 (t +1.7) win 48% unfilled 2% | rolled: turnover 79% net +0.436 (t +1.4) vs-universe +0.350 (t +2.3) | 25:+0.18/+0.16 26:+0.52/+0.36
+P1 cost 0.35%                                net +0.434 (t +1.4) vs-universe +0.351 (t +2.4)
+P1 cost 0.60%                                net +0.184 (t +0.6) vs-universe +0.101 (t +0.7)
+P1 cost 0.80%                                net -0.016 (t -0.1) vs-universe -0.099 (t -0.7)
+P1 cost 1.00%                                net -0.216 (t -0.7) vs-universe -0.299 (t -2.0)
+P1 beta to the universe 1.15; alpha after beta +0.239 per 5 days (t +1.6); net minus Nifty 50 +0.231 (t +0.9)
+  non-overlapping, start day 0: net +0.287 (t +0.8) vs-universe +0.215 (t +1.2) n=95
+  non-overlapping, start day 1: net +0.386 (t +0.9) vs-universe +0.307 (t +1.4) n=95
+  non-overlapping, start day 2: net +0.252 (t +0.7) vs-universe +0.178 (t +0.9) n=95
+  non-overlapping, start day 3: net +0.467 (t +1.3) vs-universe +0.376 (t +1.7) n=94
+  non-overlapping, start day 4: net +0.282 (t +0.6) vs-universe +0.181 (t +0.8) n=94
+  vs-universe without the best 2% of days +0.129; without best and worst 2% +0.224
+P1 same settings, Jul 2021 - Dec 2023        days  617 trades  12323 gross +1.087 net +0.637 (t +2.4) net-vs-universe +0.188 (t +1.7) win 52% unfilled 0% | rolled: turnover 74% net +0.754 (t +2.9) vs-universe +0.305 (t +2.8) | 21:+0.36/-0.10 22:+0.34/+0.28 23:+1.08/+0.24
+P3 as frozen                                 days  478 trades   9549 gross +0.427 net +0.127 (t +2.0) net-vs-universe +0.043 (t +1.1) win 53% unfilled 0% | rolled: turnover 100% net +0.127 (t +2.0) vs-universe +0.043 (t +1.1) | 25:+0.14/+0.05 26:+0.11/+0.03
+P3 sold at the day's average price           days  478 trades   9549 gross +0.214 net -0.086 (t -3.5) net-vs-universe -0.149 (t -10.1) win 43% unfilled 0% | rolled: turnover 100% net -0.086 (t -3.5) vs-universe -0.149 (t -10.1) | 25:-0.07/-0.15 26:-0.10/-0.15
+P3 skipping opens 2%+ up or down             days  475 trades   8446 gross +0.417 net +0.117 (t +1.9) net-vs-universe +0.018 (t +0.5) win 53% unfilled 11% | rolled: turnover 100% net +0.117 (t +1.9) vs-universe +0.018 (t +0.5) | 25:+0.12/+0.01 26:+0.12/+0.03
+P3 skipping opens 4%+ up or down             days  477 trades   9295 gross +0.419 net +0.119 (t +1.9) net-vs-universe +0.028 (t +0.7) win 53% unfilled 3% | rolled: turnover 100% net +0.119 (t +1.9) vs-universe +0.028 (t +0.7) | 25:+0.15/+0.04 26:+0.09/+0.02
+stocks of Rs 50 crore+ ending at their upper limit: 0.13% of stock-days
+P3 cost 0.20%                                net +0.227 (t +3.6) vs-universe +0.143 (t +3.5)
+P3 cost 0.40%                                net +0.027 (t +0.4) vs-universe -0.057 (t -1.4)
+P3 cost 0.50%                                net -0.073 (t -1.2) vs-universe -0.157 (t -3.9)
+P3 same settings, Jul 2021 - Dec 2023        days  617 trades  12305 gross +0.425 net +0.125 (t +2.3) net-vs-universe -0.004 (t -0.1) win 54% unfilled 0% | rolled: turnover 100% net +0.125 (t +2.3) vs-universe -0.004 (t -0.1) | 21:+0.20/+0.02 22:+0.09/-0.04 23:+0.12/+0.02
+time 6m33s

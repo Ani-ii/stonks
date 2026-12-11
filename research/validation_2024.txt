@@ -1,299 +1,232 @@
-20200221: no file of its own date (holiday), skipped
-20200310: no file of its own date (holiday), skipped
-20200402: no file of its own date (holiday), skipped
-20200406: no file of its own date (holiday), skipped
-20200410: no file of its own date (holiday), skipped
-20200501: no file of its own date (holiday), skipped
-20200525: no file of its own date (holiday), skipped
-20201002: no file of its own date (holiday), skipped
-20201116: no file of its own date (holiday), skipped
-20201130: no file of its own date (holiday), skipped
-20201225: no file of its own date (holiday), skipped
-20210126: no file of its own date (holiday), skipped
-20210311: no file of its own date (holiday), skipped
-20210329: no file of its own date (holiday), skipped
-20210402: no file of its own date (holiday), skipped
-20210414: no file of its own date (holiday), skipped
-20210421: no file of its own date (holiday), skipped
-20210513: no file of its own date (holiday), skipped
-20210721: no file of its own date (holiday), skipped
-20210819: no file of its own date (holiday), skipped
-20210910: no file of its own date (holiday), skipped
-20211015: no file of its own date (holiday), skipped
-20211104: no file of its own date (holiday), skipped
-20211105: no file of its own date (holiday), skipped
-20211119: no file of its own date (holiday), skipped
-20220126: no file of its own date (holiday), skipped
-20220301: no file of its own date (holiday), skipped
-20220318: no file of its own date (holiday), skipped
-20220414: no file of its own date (holiday), skipped
-20220415: no file of its own date (holiday), skipped
-20220503: no file of its own date (holiday), skipped
-20220808: no file of its own date (holiday), skipped
-20220815: no file of its own date (holiday), skipped
-20220831: no file of its own date (holiday), skipped
-20221005: no file of its own date (holiday), skipped
-20221026: no file of its own date (holiday), skipped
-20221108: no file of its own date (holiday), skipped
-20230126: no file of its own date (holiday), skipped
-20230307: no file of its own date (holiday), skipped
-20230330: no file of its own date (holiday), skipped
-20230404: no file of its own date (holiday), skipped
-20230407: no file of its own date (holiday), skipped
-20230414: no file of its own date (holiday), skipped
-20230501: no file of its own date (holiday), skipped
-20230629: no file of its own date (holiday), skipped
-20230815: no file of its own date (holiday), skipped
-20230919: no file of its own date (holiday), skipped
-20231002: no file of its own date (holiday), skipped
-20231024: no file of its own date (holiday), skipped
-20231114: no file of its own date (holiday), skipped
-20231127: no file of its own date (holiday), skipped
-20231225: no file of its own date (holiday), skipped
-20240122: no file of its own date (holiday), skipped
-20240126: no file of its own date (holiday), skipped
-20240308: no file of its own date (holiday), skipped
-20240325: no file of its own date (holiday), skipped
-20240329: no file of its own date (holiday), skipped
-20240411: no file of its own date (holiday), skipped
-20240417: no file of its own date (holiday), skipped
-20240501: no file of its own date (holiday), skipped
-20240520: no file of its own date (holiday), skipped
-20240617: no file of its own date (holiday), skipped
-20240717: no file of its own date (holiday), skipped
-20240815: no file of its own date (holiday), skipped
-20241002: no file of its own date (holiday), skipped
-20241120: no file of its own date (holiday), skipped
-20241225: no file of its own date (holiday), skipped
 1235 days 2020-01-01..2024-12-31, 2833 symbols, 0 rows with a wrong date skipped
 Nifty 50 missing on 0 days
 PR bundles on 1235 of 1235 days, 645119 announcements of tracked stocks
-splits/bonuses applied 359, announced but not confirmed by the price 81, other overnight jumps neutralised 525
-1012919 rows, 66 features, 16s
+splits/bonuses applied 382, announced but not confirmed by the price 58, other overnight jumps neutralised 498
+1012919 rows, 66 features, 17s
 MARKET 2020-06-01..2024-01-01: Nifty 50 +126.8% in total; average stock per day: overnight +0.357% (t 19.0), open to close -0.192% (t -5.8)
-MARKET 2024-01-01..2025-01-01: Nifty 50 +8.8% in total; average stock per day: overnight +0.343% (t 9.8), open to close -0.232% (t -3.1)
+MARKET 2024-01-01..2025-01-01: Nifty 50 +8.8% in total; average stock per day: overnight +0.344% (t 9.8), open to close -0.232% (t -3.1)
 
 RULES T1 K=20, turnover >= Rs 10 crore
 random 2020-23                               days  889 trades  17753 gross -0.158 net -0.458 (t -12.2) net-vs-universe -0.314 (t -20.2) win 37% unfilled 0% | rolled: turnover 100% net -0.458 (t -12.2) vs-universe -0.314 (t -20.2) | 20:-0.42/-0.33 21:-0.51/-0.33 22:-0.47/-0.31 23:-0.41/-0.30
 random 2024                                  days  245 trades   4895 gross -0.177 net -0.477 (t -6.0) net-vs-universe -0.273 (t -8.2) win 37% unfilled 0% | rolled: turnover 100% net -0.477 (t -6.0) vs-universe -0.273 (t -8.2) | 24:-0.48/-0.27
-momentum 12-1 2020-23                        days  739 trades  14672 gross -0.233 net -0.533 (t -10.0) net-vs-universe -0.379 (t -13.2) win 37% unfilled 1% | rolled: turnover 100% net -0.533 (t -10.0) vs-universe -0.379 (t -13.2) | 21:-0.57/-0.38 22:-0.53/-0.36 23:-0.50/-0.39
-momentum 12-1 2024                           days  245 trades   4877 gross -0.223 net -0.523 (t -4.2) net-vs-universe -0.320 (t -5.1) win 38% unfilled 0% | rolled: turnover 100% net -0.523 (t -4.2) vs-universe -0.320 (t -5.1) | 24:-0.52/-0.32
-reversal 5d 2020-23                          days  889 trades  17629 gross -0.111 net -0.411 (t -8.1) net-vs-universe -0.268 (t -9.4) win 38% unfilled 1% | rolled: turnover 100% net -0.411 (t -8.1) vs-universe -0.268 (t -9.4) | 20:-0.31/-0.22 21:-0.41/-0.22 22:-0.52/-0.35 23:-0.37/-0.26
+momentum 12-1 2020-23                        days  739 trades  14672 gross -0.235 net -0.535 (t -10.0) net-vs-universe -0.381 (t -13.3) win 37% unfilled 1% | rolled: turnover 100% net -0.535 (t -10.0) vs-universe -0.381 (t -13.3) | 21:-0.57/-0.38 22:-0.53/-0.37 23:-0.51/-0.40
+momentum 12-1 2024                           days  245 trades   4877 gross -0.226 net -0.526 (t -4.2) net-vs-universe -0.322 (t -5.1) win 38% unfilled 0% | rolled: turnover 100% net -0.526 (t -4.2) vs-universe -0.322 (t -5.1) | 24:-0.53/-0.32
+reversal 5d 2020-23                          days  889 trades  17629 gross -0.112 net -0.412 (t -8.1) net-vs-universe -0.269 (t -9.4) win 38% unfilled 1% | rolled: turnover 100% net -0.412 (t -8.1) vs-universe -0.269 (t -9.4) | 20:-0.31/-0.22 21:-0.41/-0.22 22:-0.52/-0.35 23:-0.37/-0.26
 reversal 5d 2024                             days  245 trades   4871 gross -0.200 net -0.500 (t -4.3) net-vs-universe -0.297 (t -4.8) win 37% unfilled 1% | rolled: turnover 100% net -0.500 (t -4.3) vs-universe -0.297 (t -4.8) | 24:-0.50/-0.30
-reversal 1d 2020-23                          days  889 trades  17611 gross -0.146 net -0.446 (t -8.8) net-vs-universe -0.303 (t -10.7) win 39% unfilled 1% | rolled: turnover 100% net -0.446 (t -8.8) vs-universe -0.303 (t -10.7) | 20:-0.46/-0.37 21:-0.50/-0.31 22:-0.49/-0.33 23:-0.34/-0.23
+reversal 1d 2020-23                          days  889 trades  17611 gross -0.146 net -0.446 (t -8.9) net-vs-universe -0.303 (t -10.7) win 39% unfilled 1% | rolled: turnover 100% net -0.446 (t -8.9) vs-universe -0.303 (t -10.7) | 20:-0.46/-0.37 21:-0.50/-0.31 22:-0.50/-0.33 23:-0.34/-0.23
 reversal 1d 2024                             days  245 trades   4862 gross -0.320 net -0.620 (t -5.5) net-vs-universe -0.417 (t -6.9) win 37% unfilled 1% | rolled: turnover 100% net -0.620 (t -5.5) vs-universe -0.417 (t -6.9) | 24:-0.62/-0.42
-momentum 20d 2020-23                         days  889 trades  17634 gross -0.321 net -0.621 (t -11.1) net-vs-universe -0.478 (t -13.9) win 37% unfilled 1% | rolled: turnover 100% net -0.621 (t -11.1) vs-universe -0.478 (t -13.9) | 20:-0.52/-0.43 21:-0.72/-0.54 22:-0.58/-0.42 23:-0.62/-0.51
-momentum 20d 2024                            days  245 trades   4853 gross -0.462 net -0.762 (t -5.7) net-vs-universe -0.559 (t -7.1) win 37% unfilled 1% | rolled: turnover 100% net -0.762 (t -5.7) vs-universe -0.559 (t -7.1) | 24:-0.76/-0.56
+momentum 20d 2020-23                         days  889 trades  17634 gross -0.323 net -0.623 (t -11.1) net-vs-universe -0.479 (t -14.0) win 37% unfilled 1% | rolled: turnover 100% net -0.623 (t -11.1) vs-universe -0.479 (t -14.0) | 20:-0.52/-0.43 21:-0.73/-0.54 22:-0.58/-0.42 23:-0.62/-0.51
+momentum 20d 2024                            days  245 trades   4851 gross -0.463 net -0.763 (t -5.8) net-vs-universe -0.559 (t -7.1) win 37% unfilled 1% | rolled: turnover 100% net -0.763 (t -5.8) vs-universe -0.559 (t -7.1) | 24:-0.76/-0.56
 low volatility 2020-23                       days  889 trades  17776 gross -0.202 net -0.502 (t -24.6) net-vs-universe -0.359 (t -14.8) win 30% unfilled 0% | rolled: turnover 100% net -0.502 (t -24.6) vs-universe -0.359 (t -14.8) | 20:-0.53/-0.44 21:-0.64/-0.45 22:-0.45/-0.29 23:-0.40/-0.29
 low volatility 2024                          days  245 trades   4900 gross -0.221 net -0.521 (t -17.9) net-vs-universe -0.318 (t -5.0) win 21% unfilled 0% | rolled: turnover 100% net -0.521 (t -17.9) vs-universe -0.318 (t -5.0) | 24:-0.52/-0.32
-near 250d high 2020-23                       days  889 trades  17716 gross -0.153 net -0.453 (t -12.8) net-vs-universe -0.310 (t -12.8) win 36% unfilled 0% | rolled: turnover 100% net -0.453 (t -12.8) vs-universe -0.310 (t -12.8) | 20:-0.31/-0.22 21:-0.44/-0.26 22:-0.54/-0.37 23:-0.46/-0.35
-near 250d high 2024                          days  245 trades   4869 gross -0.244 net -0.544 (t -7.3) net-vs-universe -0.340 (t -6.7) win 35% unfilled 1% | rolled: turnover 100% net -0.544 (t -7.3) vs-universe -0.340 (t -6.7) | 24:-0.54/-0.34
+near 250d high 2020-23                       days  889 trades  17716 gross -0.152 net -0.452 (t -12.8) net-vs-universe -0.309 (t -12.7) win 36% unfilled 0% | rolled: turnover 100% net -0.452 (t -12.8) vs-universe -0.309 (t -12.7) | 20:-0.31/-0.22 21:-0.44/-0.26 22:-0.54/-0.37 23:-0.46/-0.35
+near 250d high 2024                          days  245 trades   4869 gross -0.242 net -0.542 (t -7.3) net-vs-universe -0.339 (t -6.7) win 35% unfilled 1% | rolled: turnover 100% net -0.542 (t -7.3) vs-universe -0.339 (t -6.7) | 24:-0.54/-0.34
 high delivery 2020-23                        days  889 trades  17569 gross -0.091 net -0.391 (t -12.5) net-vs-universe -0.247 (t -13.8) win 37% unfilled 1% | rolled: turnover 100% net -0.391 (t -12.5) vs-universe -0.247 (t -13.8) | 20:-0.30/-0.21 21:-0.47/-0.28 22:-0.38/-0.21 23:-0.38/-0.27
 high delivery 2024                           days  245 trades   4842 gross -0.128 net -0.428 (t -6.3) net-vs-universe -0.225 (t -6.0) win 36% unfilled 1% | rolled: turnover 100% net -0.428 (t -6.3) vs-universe -0.225 (t -6.0) | 24:-0.43/-0.22
 
 RULES T5 K=20, turnover >= Rs 10 crore
-random 2020-23                               days  889 trades  17753 gross +0.689 net +0.239 (t +1.3) net-vs-universe -0.475 (t -12.9) win 48% unfilled 0% | rolled: turnover 95% net +0.261 (t +1.5) vs-universe -0.453 (t -12.3) | 20:+0.98/-0.43 21:+0.33/-0.47 22:-0.42/-0.49 23:+0.36/-0.49
+random 2020-23                               days  889 trades  17753 gross +0.690 net +0.240 (t +1.3) net-vs-universe -0.475 (t -12.9) win 48% unfilled 0% | rolled: turnover 95% net +0.262 (t +1.5) vs-universe -0.453 (t -12.3) | 20:+0.98/-0.43 21:+0.33/-0.47 22:-0.41/-0.49 23:+0.36/-0.49
 random 2024                                  days  240 trades   4795 gross +0.476 net +0.026 (t +0.1) net-vs-universe -0.472 (t -6.4) win 46% unfilled 0% | rolled: turnover 97% net +0.039 (t +0.1) vs-universe -0.459 (t -6.2) | 24:+0.03/-0.47
-momentum 12-1 2020-23                        days  739 trades  14672 gross +0.904 net +0.454 (t +1.7) net-vs-universe -0.119 (t -0.9) win 49% unfilled 1% | rolled: turnover 23% net +0.800 (t +3.0) vs-universe +0.227 (t +1.7) | 21:+0.86/+0.06 22:-0.17/-0.25 23:+0.68/-0.17
-momentum 12-1 2024                           days  240 trades   4777 gross +0.839 net +0.389 (t +0.7) net-vs-universe -0.109 (t -0.4) win 47% unfilled 0% | rolled: turnover 30% net +0.703 (t +1.3) vs-universe +0.205 (t +0.7) | 24:+0.39/-0.11
-reversal 5d 2020-23                          days  889 trades  17629 gross +0.806 net +0.356 (t +1.7) net-vs-universe -0.359 (t -3.8) win 50% unfilled 1% | rolled: turnover 93% net +0.386 (t +1.8) vs-universe -0.329 (t -3.5) | 20:+1.12/-0.29 21:+0.38/-0.42 22:-0.33/-0.40 23:+0.55/-0.30
+momentum 12-1 2020-23                        days  739 trades  14672 gross +0.908 net +0.458 (t +1.7) net-vs-universe -0.115 (t -0.8) win 49% unfilled 1% | rolled: turnover 23% net +0.804 (t +3.0) vs-universe +0.231 (t +1.7) | 21:+0.86/+0.06 22:-0.16/-0.23 23:+0.68/-0.17
+momentum 12-1 2024                           days  240 trades   4777 gross +0.846 net +0.396 (t +0.7) net-vs-universe -0.102 (t -0.4) win 47% unfilled 0% | rolled: turnover 30% net +0.709 (t +1.3) vs-universe +0.211 (t +0.8) | 24:+0.40/-0.10
+reversal 5d 2020-23                          days  889 trades  17629 gross +0.804 net +0.354 (t +1.7) net-vs-universe -0.360 (t -3.8) win 50% unfilled 1% | rolled: turnover 93% net +0.384 (t +1.8) vs-universe -0.330 (t -3.5) | 20:+1.12/-0.29 21:+0.38/-0.42 22:-0.34/-0.41 23:+0.55/-0.30
 reversal 5d 2024                             days  240 trades   4771 gross +0.661 net +0.211 (t +0.4) net-vs-universe -0.287 (t -1.5) win 46% unfilled 1% | rolled: turnover 96% net +0.229 (t +0.5) vs-universe -0.269 (t -1.4) | 24:+0.21/-0.29
-reversal 1d 2020-23                          days  889 trades  17611 gross +0.723 net +0.273 (t +1.4) net-vs-universe -0.442 (t -6.5) win 48% unfilled 1% | rolled: turnover 93% net +0.305 (t +1.6) vs-universe -0.410 (t -6.0) | 20:+1.04/-0.37 21:+0.25/-0.55 22:-0.43/-0.50 23:+0.53/-0.32
+reversal 1d 2020-23                          days  889 trades  17611 gross +0.721 net +0.271 (t +1.4) net-vs-universe -0.444 (t -6.5) win 48% unfilled 1% | rolled: turnover 93% net +0.303 (t +1.6) vs-universe -0.411 (t -6.0) | 20:+1.04/-0.37 21:+0.25/-0.55 22:-0.43/-0.51 23:+0.53/-0.32
 reversal 1d 2024                             days  240 trades   4762 gross +0.242 net -0.208 (t -0.5) net-vs-universe -0.706 (t -4.9) win 44% unfilled 1% | rolled: turnover 96% net -0.189 (t -0.4) vs-universe -0.687 (t -4.8) | 24:-0.21/-0.71
-momentum 20d 2020-23                         days  889 trades  17634 gross +0.691 net +0.241 (t +1.0) net-vs-universe -0.473 (t -3.7) win 46% unfilled 1% | rolled: turnover 53% net +0.453 (t +1.9) vs-universe -0.261 (t -2.1) | 20:+1.20/-0.21 21:+0.34/-0.46 22:-0.35/-0.43 23:+0.15/-0.70
-momentum 20d 2024                            days  240 trades   4753 gross +0.278 net -0.172 (t -0.3) net-vs-universe -0.670 (t -2.0) win 44% unfilled 1% | rolled: turnover 57% net +0.019 (t +0.0) vs-universe -0.479 (t -1.4) | 24:-0.17/-0.67
+momentum 20d 2020-23                         days  889 trades  17634 gross +0.693 net +0.243 (t +1.0) net-vs-universe -0.472 (t -3.7) win 46% unfilled 1% | rolled: turnover 53% net +0.455 (t +1.9) vs-universe -0.259 (t -2.0) | 20:+1.20/-0.21 21:+0.34/-0.46 22:-0.35/-0.42 23:+0.15/-0.70
+momentum 20d 2024                            days  240 trades   4751 gross +0.282 net -0.168 (t -0.3) net-vs-universe -0.667 (t -2.0) win 44% unfilled 1% | rolled: turnover 57% net +0.023 (t +0.0) vs-universe -0.475 (t -1.4) | 24:-0.17/-0.67
 low volatility 2020-23                       days  889 trades  17776 gross +0.453 net +0.003 (t +0.0) net-vs-universe -0.711 (t -6.5) win 45% unfilled 0% | rolled: turnover 20% net +0.364 (t +3.5) vs-universe -0.350 (t -3.2) | 20:+0.59/-0.82 21:-0.07/-0.87 22:-0.33/-0.40 23:+0.05/-0.80
 low volatility 2024                          days  240 trades   4800 gross +0.372 net -0.078 (t -0.6) net-vs-universe -0.576 (t -2.0) win 38% unfilled 0% | rolled: turnover 22% net +0.271 (t +2.3) vs-universe -0.227 (t -0.8) | 24:-0.08/-0.58
-near 250d high 2020-23                       days  889 trades  17716 gross +0.555 net +0.105 (t +0.6) net-vs-universe -0.610 (t -7.0) win 46% unfilled 0% | rolled: turnover 68% net +0.249 (t +1.5) vs-universe -0.465 (t -5.3) | 20:+0.96/-0.45 21:+0.45/-0.35 22:-0.68/-0.76 23:+0.03/-0.82
-near 250d high 2024                          days  240 trades   4769 gross +0.340 net -0.110 (t -0.4) net-vs-universe -0.608 (t -3.2) win 46% unfilled 1% | rolled: turnover 81% net -0.023 (t -0.1) vs-universe -0.521 (t -2.8) | 24:-0.11/-0.61
+near 250d high 2020-23                       days  889 trades  17716 gross +0.558 net +0.108 (t +0.7) net-vs-universe -0.606 (t -7.0) win 46% unfilled 0% | rolled: turnover 68% net +0.253 (t +1.5) vs-universe -0.462 (t -5.3) | 20:+0.96/-0.45 21:+0.45/-0.35 22:-0.68/-0.75 23:+0.04/-0.81
+near 250d high 2024                          days  240 trades   4769 gross +0.338 net -0.112 (t -0.4) net-vs-universe -0.611 (t -3.2) win 46% unfilled 1% | rolled: turnover 81% net -0.025 (t -0.1) vs-universe -0.523 (t -2.8) | 24:-0.11/-0.61
 high delivery 2020-23                        days  889 trades  17569 gross +0.827 net +0.377 (t +2.4) net-vs-universe -0.337 (t -5.7) win 50% unfilled 1% | rolled: turnover 91% net +0.417 (t +2.6) vs-universe -0.297 (t -5.0) | 20:+1.32/-0.09 21:+0.49/-0.31 22:-0.06/-0.13 23:+0.13/-0.72
-high delivery 2024                           days  240 trades   4743 gross +0.488 net +0.038 (t +0.1) net-vs-universe -0.460 (t -3.6) win 47% unfilled 1% | rolled: turnover 94% net +0.066 (t +0.2) vs-universe -0.432 (t -3.4) | 24:+0.04/-0.46
+high delivery 2024                           days  240 trades   4743 gross +0.488 net +0.038 (t +0.1) net-vs-universe -0.460 (t -3.6) win 47% unfilled 1% | rolled: turnover 94% net +0.067 (t +0.2) vs-universe -0.432 (t -3.4) | 24:+0.04/-0.46
 
 RULES T20 K=20, turnover >= Rs 10 crore
-random 2020-23                               days  889 trades  17753 gross +2.834 net +2.384 (t +3.4) net-vs-universe -0.428 (t -4.6) win 55% unfilled 0% | rolled: turnover 96% net +2.403 (t +3.5) vs-universe -0.409 (t -4.4) | 20:+5.13/-0.31 21:+2.52/-0.58 22:-0.25/-0.33 23:+3.22/-0.45
-random 2024                                  days  225 trades   4496 gross +1.958 net +1.508 (t +1.3) net-vs-universe -0.550 (t -4.1) win 50% unfilled 0% | rolled: turnover 98% net +1.519 (t +1.3) vs-universe -0.539 (t -4.1) | 24:+1.51/-0.55
-momentum 12-1 2020-23                        days  739 trades  14672 gross +3.967 net +3.517 (t +3.4) net-vs-universe +1.237 (t +2.2) win 56% unfilled 1% | rolled: turnover 46% net +3.760 (t +3.6) vs-universe +1.480 (t +2.6) | 21:+5.08/+1.98 22:-0.11/-0.19 23:+5.59/+1.92
-momentum 12-1 2024                           days  225 trades   4478 gross +2.971 net +2.521 (t +1.4) net-vs-universe +0.462 (t +0.5) win 50% unfilled 0% | rolled: turnover 51% net +2.743 (t +1.6) vs-universe +0.685 (t +0.7) | 24:+2.52/+0.46
-reversal 5d 2020-23                          days  889 trades  17629 gross +2.561 net +2.111 (t +2.9) net-vs-universe -0.702 (t -3.7) win 54% unfilled 1% | rolled: turnover 95% net +2.133 (t +2.9) vs-universe -0.679 (t -3.6) | 20:+4.47/-0.96 21:+1.93/-1.18 22:-0.76/-0.84 23:+3.75/+0.08
-reversal 5d 2024                             days  225 trades   4471 gross +1.509 net +1.059 (t +0.8) net-vs-universe -0.999 (t -2.5) win 48% unfilled 1% | rolled: turnover 98% net +1.070 (t +0.8) vs-universe -0.989 (t -2.5) | 24:+1.06/-1.00
-reversal 1d 2020-23                          days  889 trades  17611 gross +2.713 net +2.263 (t +3.2) net-vs-universe -0.550 (t -3.6) win 53% unfilled 1% | rolled: turnover 95% net +2.287 (t +3.2) vs-universe -0.526 (t -3.4) | 20:+4.76/-0.67 21:+2.30/-0.80 22:-0.77/-0.85 23:+3.75/+0.08
-reversal 1d 2024                             days  225 trades   4462 gross +1.336 net +0.886 (t +0.7) net-vs-universe -1.172 (t -4.5) win 47% unfilled 1% | rolled: turnover 97% net +0.898 (t +0.7) vs-universe -1.160 (t -4.5) | 24:+0.89/-1.17
-momentum 20d 2020-23                         days  889 trades  17634 gross +3.479 net +3.029 (t +3.9) net-vs-universe +0.216 (t +0.5) win 53% unfilled 1% | rolled: turnover 94% net +3.058 (t +3.9) vs-universe +0.245 (t +0.6) | 20:+4.76/-0.68 21:+3.60/+0.50 22:+1.02/+0.94 23:+3.42/-0.25
-momentum 20d 2024                            days  225 trades   4458 gross +3.064 net +2.614 (t +1.4) net-vs-universe +0.556 (t +0.5) win 52% unfilled 1% | rolled: turnover 96% net +2.633 (t +1.4) vs-universe +0.574 (t +0.5) | 24:+2.61/+0.56
-low volatility 2020-23                       days  889 trades  17776 gross +1.652 net +1.202 (t +2.9) net-vs-universe -1.611 (t -3.8) win 52% unfilled 0% | rolled: turnover 38% net +1.483 (t +3.6) vs-universe -1.330 (t -3.2) | 20:+3.24/-2.20 21:+0.86/-2.24 22:+0.01/-0.07 23:+1.50/-2.17
-low volatility 2024                          days  225 trades   4500 gross +1.685 net +1.235 (t +2.4) net-vs-universe -0.823 (t -1.2) win 52% unfilled 0% | rolled: turnover 42% net +1.496 (t +2.9) vs-universe -0.562 (t -0.8) | 24:+1.23/-0.82
-near 250d high 2020-23                       days  889 trades  17716 gross +2.429 net +1.979 (t +3.4) net-vs-universe -0.833 (t -2.8) win 52% unfilled 0% | rolled: turnover 83% net +2.056 (t +3.6) vs-universe -0.756 (t -2.5) | 20:+4.60/-0.84 21:+2.64/-0.46 22:-0.32/-0.40 23:+2.03/-1.64
-near 250d high 2024                          days  225 trades   4471 gross +1.764 net +1.314 (t +1.3) net-vs-universe -0.744 (t -1.7) win 52% unfilled 1% | rolled: turnover 90% net +1.360 (t +1.4) vs-universe -0.698 (t -1.6) | 24:+1.31/-0.74
-high delivery 2020-23                        days  889 trades  17569 gross +2.882 net +2.432 (t +4.1) net-vs-universe -0.381 (t -2.2) win 56% unfilled 1% | rolled: turnover 95% net +2.454 (t +4.1) vs-universe -0.358 (t -2.1) | 20:+5.12/-0.32 21:+2.92/-0.19 22:-0.08/-0.16 23:+2.83/-0.84
-high delivery 2024                           days  225 trades   4446 gross +1.940 net +1.490 (t +1.4) net-vs-universe -0.568 (t -1.7) win 51% unfilled 1% | rolled: turnover 96% net +1.507 (t +1.4) vs-universe -0.551 (t -1.7) | 24:+1.49/-0.57
+random 2020-23                               days  889 trades  17753 gross +2.836 net +2.386 (t +3.4) net-vs-universe -0.428 (t -4.6) win 55% unfilled 0% | rolled: turnover 96% net +2.405 (t +3.5) vs-universe -0.409 (t -4.4) | 20:+5.13/-0.31 21:+2.52/-0.58 22:-0.24/-0.32 23:+3.22/-0.45
+random 2024                                  days  225 trades   4496 gross +1.958 net +1.508 (t +1.3) net-vs-universe -0.551 (t -4.1) win 50% unfilled 0% | rolled: turnover 98% net +1.519 (t +1.3) vs-universe -0.540 (t -4.1) | 24:+1.51/-0.55
+momentum 12-1 2020-23                        days  739 trades  14672 gross +3.988 net +3.538 (t +3.4) net-vs-universe +1.256 (t +2.2) win 56% unfilled 1% | rolled: turnover 46% net +3.781 (t +3.6) vs-universe +1.500 (t +2.6) | 21:+5.08/+1.98 22:-0.08/-0.16 23:+5.62/+1.95
+momentum 12-1 2024                           days  225 trades   4478 gross +3.008 net +2.558 (t +1.5) net-vs-universe +0.498 (t +0.5) win 50% unfilled 0% | rolled: turnover 51% net +2.780 (t +1.6) vs-universe +0.721 (t +0.7) | 24:+2.56/+0.50
+reversal 5d 2020-23                          days  889 trades  17629 gross +2.558 net +2.108 (t +2.9) net-vs-universe -0.706 (t -3.7) win 54% unfilled 1% | rolled: turnover 95% net +2.131 (t +2.9) vs-universe -0.683 (t -3.6) | 20:+4.47/-0.96 21:+1.93/-1.18 22:-0.77/-0.86 23:+3.75/+0.08
+reversal 5d 2024                             days  225 trades   4471 gross +1.509 net +1.059 (t +0.8) net-vs-universe -1.000 (t -2.5) win 48% unfilled 1% | rolled: turnover 98% net +1.070 (t +0.8) vs-universe -0.989 (t -2.5) | 24:+1.06/-1.00
+reversal 1d 2020-23                          days  889 trades  17611 gross +2.713 net +2.263 (t +3.2) net-vs-universe -0.551 (t -3.6) win 53% unfilled 1% | rolled: turnover 95% net +2.287 (t +3.2) vs-universe -0.527 (t -3.4) | 20:+4.76/-0.67 21:+2.31/-0.80 22:-0.78/-0.86 23:+3.75/+0.08
+reversal 1d 2024                             days  225 trades   4462 gross +1.337 net +0.887 (t +0.7) net-vs-universe -1.172 (t -4.5) win 47% unfilled 1% | rolled: turnover 97% net +0.899 (t +0.7) vs-universe -1.160 (t -4.5) | 24:+0.89/-1.17
+momentum 20d 2020-23                         days  889 trades  17634 gross +3.497 net +3.047 (t +3.9) net-vs-universe +0.233 (t +0.5) win 53% unfilled 1% | rolled: turnover 94% net +3.076 (t +3.9) vs-universe +0.262 (t +0.6) | 20:+4.76/-0.68 21:+3.61/+0.51 22:+1.07/+0.99 23:+3.42/-0.25
+momentum 20d 2024                            days  225 trades   4456 gross +3.066 net +2.616 (t +1.4) net-vs-universe +0.557 (t +0.5) win 52% unfilled 1% | rolled: turnover 96% net +2.634 (t +1.4) vs-universe +0.575 (t +0.5) | 24:+2.62/+0.56
+low volatility 2020-23                       days  889 trades  17776 gross +1.652 net +1.202 (t +2.9) net-vs-universe -1.612 (t -3.8) win 52% unfilled 0% | rolled: turnover 38% net +1.483 (t +3.6) vs-universe -1.331 (t -3.2) | 20:+3.24/-2.20 21:+0.86/-2.24 22:+0.01/-0.08 23:+1.50/-2.17
+low volatility 2024                          days  225 trades   4500 gross +1.685 net +1.235 (t +2.4) net-vs-universe -0.824 (t -1.2) win 52% unfilled 0% | rolled: turnover 42% net +1.496 (t +2.9) vs-universe -0.563 (t -0.8) | 24:+1.23/-0.82
+near 250d high 2020-23                       days  889 trades  17716 gross +2.442 net +1.992 (t +3.5) net-vs-universe -0.822 (t -2.7) win 52% unfilled 0% | rolled: turnover 83% net +2.069 (t +3.6) vs-universe -0.745 (t -2.5) | 20:+4.60/-0.84 21:+2.64/-0.47 22:-0.31/-0.39 23:+2.06/-1.61
+near 250d high 2024                          days  225 trades   4471 gross +1.769 net +1.319 (t +1.3) net-vs-universe -0.740 (t -1.7) win 52% unfilled 1% | rolled: turnover 90% net +1.365 (t +1.4) vs-universe -0.694 (t -1.6) | 24:+1.32/-0.74
+high delivery 2020-23                        days  889 trades  17569 gross +2.883 net +2.433 (t +4.1) net-vs-universe -0.380 (t -2.2) win 56% unfilled 1% | rolled: turnover 95% net +2.456 (t +4.1) vs-universe -0.358 (t -2.1) | 20:+5.12/-0.32 21:+2.92/-0.19 22:-0.07/-0.16 23:+2.83/-0.84
+high delivery 2024                           days  225 trades   4446 gross +1.942 net +1.492 (t +1.4) net-vs-universe -0.568 (t -1.7) win 51% unfilled 1% | rolled: turnover 96% net +1.509 (t +1.4) vs-universe -0.551 (t -1.7) | 24:+1.49/-0.57
 
 EVENTS: mean gross excess % over the universe (t, events) for [[2020-06-01 2024-01-01] [2024-01-01 2025-01-01]]
 results                              | T1 -0.17 (-3.2, 7449) | T1 +0.04 (+0.7, 5680) | T5 -0.36 (-2.6, 7449) | T5 -0.05 (-0.3, 5664) | T20 -0.71 (-3.2, 7449) | T20 -0.16 (-0.3, 5644)
 board_outcome                        | T1 -0.29 (-4.4, 6510) | T1 -0.25 (-3.0, 3518) | T5 -0.67 (-5.0, 6510) | T5 -0.68 (-2.9, 3509) | T20 -0.93 (-2.9, 6510) | T20 -0.71 (-2.2, 3474)
-order                                | T1 -0.29 (-3.3, 813) | T1 -0.07 (-0.6, 600) | T5 -0.18 (-0.7, 813) | T5 +0.07 (+0.2, 593) | T20 +0.34 (+0.5, 813) | T20 +1.55 (+1.0, 576)
+order                                | T1 -0.29 (-3.3, 813) | T1 -0.07 (-0.6, 600) | T5 -0.18 (-0.7, 813) | T5 +0.07 (+0.2, 593) | T20 +0.34 (+0.5, 813) | T20 +1.58 (+1.1, 576)
 dividend                             | T1 -0.10 (-2.3, 6010) | T1 -0.04 (-0.8, 3435) | T5 -0.24 (-2.1, 6010) | T5 -0.24 (-1.5, 3424) | T20 -0.28 (-0.7, 6010) | T20 -1.01 (-1.8, 3400)
 buyback                              | T1 +0.02 (+0.5, 2569) | T1 -0.22 (-1.1, 200) | T5 +0.15 (+0.7, 2569) | T5 -0.38 (-0.8, 200) | T20 +0.37 (+0.5, 2569) | T20 -1.97 (-1.7, 200)
-bonus_split                          | T1 -0.20 (-1.1, 301) | T1 -0.40 (-1.9, 260) | T5 +0.06 (+0.2, 301) | T5 -0.84 (-1.7, 254) | T20 -0.88 (-1.3, 301) | T20 -0.83 (-0.6, 248)
+bonus_split                          | T1 -0.20 (-1.1, 301) | T1 -0.40 (-1.9, 260) | T5 +0.08 (+0.2, 301) | T5 -0.84 (-1.7, 254) | T20 -0.75 (-1.1, 301) | T20 -0.80 (-0.5, 248)
 fundraise                            | T1 -0.26 (-3.0, 2244) | T1 -0.01 (-0.3, 3345) | T5 -0.93 (-4.6, 2244) | T5 -0.19 (-1.5, 3322) | T20 -1.18 (-3.6, 2244) | T20 -0.78 (-2.2, 3211)
 acquire                              | T1 +0.07 (+1.4, 5075) | T1 +0.09 (+1.8, 3119) | T5 -0.04 (-0.4, 5075) | T5 -0.21 (-1.7, 3086) | T20 -0.22 (-0.6, 5075) | T20 -0.14 (-0.5, 3011)
 rating                               | T1 -0.01 (-0.2, 2271) | T1 -0.05 (-0.5, 1028) | T5 +0.31 (+1.8, 2271) | T5 -0.17 (-0.6, 1010) | T20 +0.10 (+0.3, 2271) | T20 -0.63 (-1.2, 971)
-resign                               | T1 +0.03 (+0.5, 1452) | T1 -0.04 (-0.4, 868) | T5 -0.14 (-0.8, 1452) | T5 -0.24 (-0.8, 857) | T20 -0.55 (-1.0, 1452) | T20 -1.40 (-4.4, 830)
-appoint                              | T1 +0.02 (+0.5, 5915) | T1 -0.07 (-1.6, 5986) | T5 -0.15 (-1.3, 5915) | T5 -0.17 (-1.6, 5932) | T20 -0.57 (-2.4, 5915) | T20 -0.29 (-1.6, 5802)
+resign                               | T1 +0.03 (+0.5, 1452) | T1 -0.04 (-0.4, 868) | T5 -0.14 (-0.8, 1452) | T5 -0.24 (-0.8, 857) | T20 -0.56 (-1.0, 1452) | T20 -1.40 (-4.4, 830)
+appoint                              | T1 +0.02 (+0.5, 5915) | T1 -0.07 (-1.6, 5986) | T5 -0.15 (-1.3, 5915) | T5 -0.17 (-1.6, 5932) | T20 -0.57 (-2.4, 5915) | T20 -0.29 (-1.5, 5802)
 press                                | T1 -0.07 (-2.4, 9597) | T1 -0.15 (-2.7, 3349) | T5 -0.09 (-1.1, 9597) | T5 -0.27 (-2.0, 3327) | T20 -0.03 (-0.1, 9597) | T20 -0.16 (-0.6, 3253)
-meet                                 | T1 +0.02 (+1.3, 30968) | T1 +0.07 (+1.7, 13012) | T5 +0.07 (+1.3, 30968) | T5 +0.12 (+1.5, 12985) | T20 -0.02 (-0.1, 30968) | T20 +0.10 (+0.4, 12677)
+meet                                 | T1 +0.02 (+1.3, 30968) | T1 +0.07 (+1.7, 13012) | T5 +0.07 (+1.3, 30968) | T5 +0.12 (+1.5, 12985) | T20 -0.02 (-0.1, 30968) | T20 +0.09 (+0.4, 12677)
 clarify                              | T1 -0.08 (-0.9, 1829) | T1 -0.20 (-1.1, 387) | T5 -0.08 (-0.4, 1829) | T5 -0.37 (-1.0, 387) | T20 -0.38 (-0.8, 1829) | T20 -0.18 (-0.2, 365)
 litigation                           | T1 +0.08 (+0.5, 381) | T1 -0.11 (-0.9, 438) | T5 +0.35 (+0.7, 381) | T5 +0.07 (+0.2, 433) | T20 -0.14 (-0.1, 381) | T20 -0.60 (-1.4, 420)
 insider                              | T1 -0.02 (-0.3, 9459) | T1 +0.06 (+0.6, 3254) | T5 +0.33 (+2.0, 9459) | T5 +0.42 (+1.4, 2961) | T20 +0.29 (+0.7, 9459) | T20 +0.45 (+0.9, 2926)
-allot                                | T1 -0.02 (-0.5, 5881) | T1 -0.01 (-0.1, 3257) | T5 -0.05 (-0.5, 5881) | T5 -0.12 (-1.0, 3219) | T20 -0.03 (-0.2, 5881) | T20 -0.49 (-1.2, 3081)
-capacity                             | T1 -0.05 (-0.6, 1441) | T1 -0.15 (-1.4, 706) | T5 -0.15 (-0.8, 1441) | T5 -0.18 (-0.8, 700) | T20 +0.24 (+0.6, 1441) | T20 -0.22 (-0.5, 680)
+allot                                | T1 -0.02 (-0.5, 5881) | T1 -0.01 (-0.1, 3257) | T5 -0.05 (-0.5, 5881) | T5 -0.12 (-1.0, 3219) | T20 -0.04 (-0.2, 5881) | T20 -0.49 (-1.2, 3081)
+capacity                             | T1 -0.05 (-0.6, 1441) | T1 -0.15 (-1.4, 706) | T5 -0.15 (-0.8, 1441) | T5 -0.18 (-0.8, 700) | T20 +0.25 (+0.6, 1441) | T20 -0.21 (-0.5, 680)
 usfda                                | T1 -0.02 (-0.2, 348) | T1 +0.14 (+0.7, 111) | T5 -0.35 (-1.1, 348) | T5 +0.01 (+0.0, 110) | T20 -0.87 (-0.9, 348) | T20 +1.94 (+1.5, 109)
 agreement                            | T1 -0.19 (-2.8, 1526) | T1 +0.09 (+1.2, 811) | T5 -0.26 (-1.5, 1526) | T5 +0.27 (+0.9, 804) | T20 -0.03 (-0.1, 1526) | T20 -0.33 (-0.6, 779)
 merger                               | T1 -0.10 (-0.9, 869) | T1 -0.24 (-1.5, 451) | T5 -0.45 (-1.8, 869) | T5 -0.74 (-2.0, 446) | T20 -0.76 (-1.4, 869) | T20 -0.36 (-0.5, 430)
-distress                             | T1 -0.19 (-1.4, 487) | T1 -0.30 (-1.6, 210) | T5 -0.46 (-1.5, 487) | T5 +0.15 (+0.3, 208) | T20 -1.30 (-2.0, 487) | T20 +1.33 (+0.9, 201)
-update                               | T1 -0.32 (-1.3, 42) | T1 -0.24 (-2.1, 1026) | T5 +1.14 (+1.5, 42) | T5 -0.88 (-3.3, 970) | T20 +0.96 (+1.7, 42) | T20 -0.69 (-1.0, 823)
+distress                             | T1 -0.19 (-1.4, 487) | T1 -0.30 (-1.6, 210) | T5 -0.46 (-1.5, 487) | T5 +0.15 (+0.3, 208) | T20 -1.30 (-2.0, 487) | T20 +1.34 (+0.9, 201)
+update                               | T1 -0.32 (-1.3, 42) | T1 -0.24 (-2.1, 1026) | T5 +1.14 (+1.5, 42) | T5 -0.88 (-3.3, 970) | T20 +0.95 (+1.6, 42) | T20 -0.69 (-1.0, 823)
 meeting                              | T1 -0.03 (-0.7, 9885) | T1 -0.06 (-1.5, 5466) | T5 -0.08 (-0.9, 9885) | T5 -0.17 (-1.5, 5425) | T20 -0.32 (-1.9, 9885) | T20 -0.36 (-2.0, 5322)
 results, day's top 10% reaction      | T1 +0.05 (+0.4, 1148) | T1 -0.24 (-1.7, 799) | T5 +0.38 (+1.2, 1148) | T5 +0.04 (+0.1, 797) | T20 +0.13 (+0.2, 1148) | T20 -0.10 (-0.2, 797)
 results, top 10% + high turnover     | T1 +0.18 (+1.1, 897) | T1 -0.21 (-1.3, 583) | T5 +0.30 (+0.8, 897) | T5 +0.21 (+0.4, 583) | T20 +0.39 (+0.6, 897) | T20 +0.23 (+0.5, 583)
 results, bottom 10% reaction         | T1 -0.38 (-3.5, 1282) | T1 -0.04 (-0.4, 695) | T5 -0.80 (-3.4, 1282) | T5 -0.25 (-0.9, 695) | T20 -1.80 (-4.5, 1282) | T20 -0.67 (-1.5, 694)
-order, top 20% reaction              | T1 -0.43 (-2.8, 294) | T1 -0.18 (-0.9, 234) | T5 -0.15 (-0.3, 294) | T5 -0.21 (-0.4, 229) | T20 +0.44 (+0.4, 294) | T20 +1.95 (+1.2, 222)
+order, top 20% reaction              | T1 -0.43 (-2.8, 294) | T1 -0.18 (-0.9, 234) | T5 -0.15 (-0.3, 294) | T5 -0.21 (-0.4, 229) | T20 +0.44 (+0.4, 294) | T20 +1.99 (+1.2, 222)
 order, middle reaction               | T1 -0.22 (-2.0, 390) | T1 +0.10 (+0.7, 269) | T5 +0.17 (+0.5, 390) | T5 +0.11 (+0.3, 268) | T20 +1.29 (+1.5, 390) | T20 +0.75 (+0.6, 258)
 any filing, top 5% + high turnover   | T1 -0.20 (-3.0, 4737) | T1 -0.12 (-1.2, 2569) | T5 -0.29 (-1.9, 4737) | T5 -0.19 (-0.9, 2535) | T20 -0.31 (-1.2, 4737) | T20 -0.17 (-0.5, 2463)
 no filing, top 5% + high turnover    | T1 -0.16 (-4.2, 17636) | T1 -0.26 (-4.2, 6797) | T5 -0.67 (-7.2, 17636) | T5 -0.47 (-2.6, 6657) | T20 -0.56 (-2.7, 17636) | T20 -0.66 (-1.8, 6130)
 
-MODEL T1 price grid0: rank correlation 0.1226 (t 20.0); top features [overnight 12% ret2 10% vol60 7% mkt1 6% mkt5 5% breadth 4% ret1 4% illiq 4%]
-  long K10 turnover>=2cr                     days  245 trades   2434 gross +0.181 net -0.119 (t -1.0) net-vs-universe +0.117 (t +1.5) win 43% unfilled 1% | rolled: turnover 100% net -0.119 (t -1.0) vs-universe +0.117 (t +1.5) | 24:-0.12/+0.12
-  long K10 turnover>=10cr                    days  245 trades   2435 gross +0.179 net -0.121 (t -1.0) net-vs-universe +0.083 (t +1.1) win 42% unfilled 1% | rolled: turnover 100% net -0.121 (t -1.0) vs-universe +0.083 (t +1.1) | 24:-0.12/+0.08
-  long K10 turnover>=50cr                    days  245 trades   2440 gross +0.131 net -0.169 (t -1.5) net-vs-universe +0.013 (t +0.2) win 42% unfilled 0% | rolled: turnover 100% net -0.169 (t -1.5) vs-universe +0.013 (t +0.2) | 24:-0.17/+0.01
-  long K20 turnover>=2cr                     days  245 trades   4882 gross +0.154 net -0.146 (t -1.4) net-vs-universe +0.089 (t +1.5) win 42% unfilled 0% | rolled: turnover 100% net -0.146 (t -1.4) vs-universe +0.089 (t +1.5) | 24:-0.15/+0.09
-  long K20 turnover>=10cr                    days  245 trades   4884 gross +0.155 net -0.145 (t -1.4) net-vs-universe +0.059 (t +1.0) win 42% unfilled 0% | rolled: turnover 100% net -0.145 (t -1.4) vs-universe +0.059 (t +1.0) | 24:-0.14/+0.06
-  long K20 turnover>=50cr                    days  245 trades   4889 gross +0.087 net -0.213 (t -2.3) net-vs-universe -0.031 (t -0.6) win 41% unfilled 0% | rolled: turnover 100% net -0.213 (t -2.3) vs-universe -0.031 (t -0.6) | 24:-0.21/-0.03
-  long K50 turnover>=2cr                     days  245 trades  12227 gross +0.119 net -0.181 (t -1.9) net-vs-universe +0.055 (t +1.2) win 42% unfilled 0% | rolled: turnover 100% net -0.181 (t -1.9) vs-universe +0.055 (t +1.2) | 24:-0.18/+0.05
-  long K50 turnover>=10cr                    days  245 trades  12229 gross +0.093 net -0.207 (t -2.3) net-vs-universe -0.004 (t -0.1) win 41% unfilled 0% | rolled: turnover 100% net -0.207 (t -2.3) vs-universe -0.004 (t -0.1) | 24:-0.21/-0.00
-  long K50 turnover>=50cr                    days  245 trades  12233 gross +0.057 net -0.243 (t -2.9) net-vs-universe -0.061 (t -1.5) win 40% unfilled 0% | rolled: turnover 100% net -0.243 (t -2.9) vs-universe -0.061 (t -1.5) | 24:-0.24/-0.06
-  short K20 turnover>=50cr                   days  245 trades   4880 gross +0.618 net +0.318 (t +2.7) net-vs-universe +0.137 (t +2.1) win 58% unfilled 0% | rolled: turnover 100% net +0.318 (t +2.7) vs-universe +0.137 (t +2.1) | 24:+0.32/+0.14
+MODEL T1 price grid0: rank correlation 0.1229 (t 19.8); top features [overnight 12% ret2 10% vol60 7% mkt1 6% mkt5 5% breadth 4% ret1 4% illiq 4%]
+  long K10 turnover>=2cr                     days  245 trades   2434 gross +0.187 net -0.113 (t -0.9) net-vs-universe +0.123 (t +1.7) win 43% unfilled 1% | rolled: turnover 100% net -0.113 (t -0.9) vs-universe +0.123 (t +1.7) | 24:-0.11/+0.12
+  long K10 turnover>=10cr                    days  245 trades   2435 gross +0.173 net -0.127 (t -1.1) net-vs-universe +0.077 (t +1.1) win 42% unfilled 1% | rolled: turnover 100% net -0.127 (t -1.1) vs-universe +0.077 (t +1.1) | 24:-0.13/+0.08
+  long K10 turnover>=50cr                    days  245 trades   2439 gross +0.098 net -0.202 (t -1.8) net-vs-universe -0.020 (t -0.3) win 41% unfilled 0% | rolled: turnover 100% net -0.202 (t -1.8) vs-universe -0.020 (t -0.3) | 24:-0.20/-0.02
+  long K20 turnover>=2cr                     days  245 trades   4882 gross +0.150 net -0.150 (t -1.4) net-vs-universe +0.085 (t +1.5) win 42% unfilled 0% | rolled: turnover 100% net -0.150 (t -1.4) vs-universe +0.085 (t +1.5) | 24:-0.15/+0.09
+  long K20 turnover>=10cr                    days  245 trades   4882 gross +0.122 net -0.178 (t -1.7) net-vs-universe +0.026 (t +0.4) win 41% unfilled 0% | rolled: turnover 100% net -0.178 (t -1.7) vs-universe +0.026 (t +0.4) | 24:-0.18/+0.03
+  long K20 turnover>=50cr                    days  245 trades   4886 gross +0.064 net -0.236 (t -2.4) net-vs-universe -0.054 (t -1.0) win 40% unfilled 0% | rolled: turnover 100% net -0.236 (t -2.4) vs-universe -0.054 (t -1.0) | 24:-0.24/-0.05
+  long K50 turnover>=2cr                     days  245 trades  12226 gross +0.120 net -0.180 (t -1.9) net-vs-universe +0.055 (t +1.2) win 41% unfilled 0% | rolled: turnover 100% net -0.180 (t -1.9) vs-universe +0.055 (t +1.2) | 24:-0.18/+0.06
+  long K50 turnover>=10cr                    days  245 trades  12227 gross +0.090 net -0.210 (t -2.3) net-vs-universe -0.006 (t -0.1) win 41% unfilled 0% | rolled: turnover 100% net -0.210 (t -2.3) vs-universe -0.006 (t -0.1) | 24:-0.21/-0.01
+  long K50 turnover>=50cr                    days  245 trades  12233 gross +0.043 net -0.257 (t -3.1) net-vs-universe -0.076 (t -1.8) win 40% unfilled 0% | rolled: turnover 100% net -0.257 (t -3.1) vs-universe -0.076 (t -1.8) | 24:-0.26/-0.08
+  short K20 turnover>=50cr                   days  245 trades   4879 gross +0.604 net +0.304 (t +2.6) net-vs-universe +0.122 (t +1.9) win 58% unfilled 0% | rolled: turnover 100% net +0.304 (t +2.6) vs-universe +0.122 (t +1.9) | 24:+0.30/+0.12
 
-MODEL T1 price grid1: rank correlation 0.1246 (t 21.4); top features [overnight 7% ret2 6% mkt5 6% mkt1 5% breadth 5% vol60 5% price 3% mktvol 3%]
-  long K10 turnover>=2cr                     days  245 trades   2418 gross +0.247 net -0.053 (t -0.4) net-vs-universe +0.182 (t +2.0) win 43% unfilled 1% | rolled: turnover 100% net -0.053 (t -0.4) vs-universe +0.182 (t +2.0) | 24:-0.05/+0.18
-  long K10 turnover>=10cr                    days  245 trades   2425 gross +0.213 net -0.087 (t -0.7) net-vs-universe +0.116 (t +1.4) win 43% unfilled 1% | rolled: turnover 100% net -0.087 (t -0.7) vs-universe +0.116 (t +1.4) | 24:-0.09/+0.12
-  long K10 turnover>=50cr                    days  245 trades   2433 gross +0.144 net -0.156 (t -1.3) net-vs-universe +0.026 (t +0.3) win 42% unfilled 1% | rolled: turnover 100% net -0.156 (t -1.3) vs-universe +0.026 (t +0.3) | 24:-0.16/+0.03
-  long K20 turnover>=2cr                     days  245 trades   4864 gross +0.222 net -0.078 (t -0.7) net-vs-universe +0.158 (t +2.4) win 43% unfilled 1% | rolled: turnover 100% net -0.078 (t -0.7) vs-universe +0.158 (t +2.4) | 24:-0.08/+0.16
-  long K20 turnover>=10cr                    days  245 trades   4871 gross +0.194 net -0.106 (t -0.9) net-vs-universe +0.097 (t +1.5) win 42% unfilled 1% | rolled: turnover 100% net -0.106 (t -0.9) vs-universe +0.097 (t +1.5) | 24:-0.11/+0.10
-  long K20 turnover>=50cr                    days  245 trades   4881 gross +0.100 net -0.200 (t -2.0) net-vs-universe -0.019 (t -0.3) win 41% unfilled 0% | rolled: turnover 100% net -0.200 (t -2.0) vs-universe -0.019 (t -0.3) | 24:-0.20/-0.02
-  long K50 turnover>=2cr                     days  245 trades  12209 gross +0.137 net -0.163 (t -1.6) net-vs-universe +0.072 (t +1.5) win 42% unfilled 0% | rolled: turnover 100% net -0.163 (t -1.6) vs-universe +0.072 (t +1.5) | 24:-0.16/+0.07
-  long K50 turnover>=10cr                    days  245 trades  12216 gross +0.118 net -0.182 (t -1.9) net-vs-universe +0.021 (t +0.5) win 41% unfilled 0% | rolled: turnover 100% net -0.182 (t -1.9) vs-universe +0.021 (t +0.5) | 24:-0.18/+0.02
-  long K50 turnover>=50cr                    days  245 trades  12225 gross +0.065 net -0.235 (t -2.8) net-vs-universe -0.053 (t -1.3) win 40% unfilled 0% | rolled: turnover 100% net -0.235 (t -2.8) vs-universe -0.053 (t -1.3) | 24:-0.23/-0.05
-  short K20 turnover>=50cr                   days  245 trades   4882 gross +0.692 net +0.392 (t +3.5) net-vs-universe +0.211 (t +3.7) win 58% unfilled 0% | rolled: turnover 100% net +0.392 (t +3.5) vs-universe +0.211 (t +3.7) | 24:+0.39/+0.21
+MODEL T1 price grid1: rank correlation 0.1250 (t 21.8); top features [overnight 6% ret2 6% mkt5 5% mkt1 5% breadth 5% vol60 5% price 4% ret1 3%]
+  long K10 turnover>=2cr                     days  245 trades   2419 gross +0.273 net -0.027 (t -0.2) net-vs-universe +0.209 (t +2.4) win 43% unfilled 1% | rolled: turnover 100% net -0.027 (t -0.2) vs-universe +0.209 (t +2.4) | 24:-0.03/+0.21
+  long K10 turnover>=10cr                    days  245 trades   2424 gross +0.190 net -0.110 (t -0.8) net-vs-universe +0.094 (t +1.1) win 43% unfilled 1% | rolled: turnover 100% net -0.110 (t -0.8) vs-universe +0.094 (t +1.1) | 24:-0.11/+0.09
+  long K10 turnover>=50cr                    days  245 trades   2432 gross +0.122 net -0.178 (t -1.5) net-vs-universe +0.003 (t +0.0) win 42% unfilled 1% | rolled: turnover 100% net -0.178 (t -1.5) vs-universe +0.003 (t +0.0) | 24:-0.18/+0.00
+  long K20 turnover>=2cr                     days  245 trades   4864 gross +0.203 net -0.097 (t -0.8) net-vs-universe +0.138 (t +2.1) win 43% unfilled 1% | rolled: turnover 100% net -0.097 (t -0.8) vs-universe +0.138 (t +2.1) | 24:-0.10/+0.14
+  long K20 turnover>=10cr                    days  245 trades   4871 gross +0.171 net -0.129 (t -1.1) net-vs-universe +0.075 (t +1.1) win 42% unfilled 1% | rolled: turnover 100% net -0.129 (t -1.1) vs-universe +0.075 (t +1.1) | 24:-0.13/+0.07
+  long K20 turnover>=50cr                    days  245 trades   4881 gross +0.105 net -0.195 (t -2.0) net-vs-universe -0.013 (t -0.2) win 41% unfilled 0% | rolled: turnover 100% net -0.195 (t -2.0) vs-universe -0.013 (t -0.2) | 24:-0.19/-0.01
+  long K50 turnover>=2cr                     days  245 trades  12211 gross +0.139 net -0.161 (t -1.6) net-vs-universe +0.075 (t +1.6) win 41% unfilled 0% | rolled: turnover 100% net -0.161 (t -1.6) vs-universe +0.075 (t +1.6) | 24:-0.16/+0.07
+  long K50 turnover>=10cr                    days  245 trades  12219 gross +0.121 net -0.179 (t -1.8) net-vs-universe +0.024 (t +0.5) win 41% unfilled 0% | rolled: turnover 100% net -0.179 (t -1.8) vs-universe +0.024 (t +0.5) | 24:-0.18/+0.02
+  long K50 turnover>=50cr                    days  245 trades  12228 gross +0.038 net -0.262 (t -3.1) net-vs-universe -0.080 (t -2.1) win 40% unfilled 0% | rolled: turnover 100% net -0.262 (t -3.1) vs-universe -0.080 (t -2.1) | 24:-0.26/-0.08
+  short K20 turnover>=50cr                   days  245 trades   4883 gross +0.698 net +0.398 (t +3.6) net-vs-universe +0.216 (t +3.7) win 59% unfilled 0% | rolled: turnover 100% net +0.398 (t +3.6) vs-universe +0.216 (t +3.7) | 24:+0.40/+0.22
 
-MODEL T1 all grid0: rank correlation 0.1233 (t 20.0); top features [overnight 12% vol60 7% ret2 7% mkt1 6% mkt5 6% breadth 5% ret1 4% illiq 4%]
-  long K10 turnover>=2cr                     days  245 trades   2433 gross +0.204 net -0.096 (t -0.8) net-vs-universe +0.139 (t +1.8) win 43% unfilled 1% | rolled: turnover 100% net -0.096 (t -0.8) vs-universe +0.139 (t +1.8) | 24:-0.10/+0.14
-  long K10 turnover>=10cr                    days  245 trades   2436 gross +0.154 net -0.146 (t -1.2) net-vs-universe +0.057 (t +0.8) win 42% unfilled 1% | rolled: turnover 100% net -0.146 (t -1.2) vs-universe +0.057 (t +0.8) | 24:-0.15/+0.06
-  long K10 turnover>=50cr                    days  245 trades   2439 gross +0.080 net -0.220 (t -1.9) net-vs-universe -0.038 (t -0.5) win 41% unfilled 0% | rolled: turnover 100% net -0.220 (t -1.9) vs-universe -0.038 (t -0.5) | 24:-0.22/-0.04
-  long K20 turnover>=2cr                     days  245 trades   4881 gross +0.160 net -0.140 (t -1.3) net-vs-universe +0.095 (t +1.5) win 42% unfilled 0% | rolled: turnover 100% net -0.140 (t -1.3) vs-universe +0.095 (t +1.5) | 24:-0.14/+0.10
-  long K20 turnover>=10cr                    days  245 trades   4882 gross +0.131 net -0.169 (t -1.6) net-vs-universe +0.035 (t +0.6) win 41% unfilled 0% | rolled: turnover 100% net -0.169 (t -1.6) vs-universe +0.035 (t +0.6) | 24:-0.17/+0.03
-  long K20 turnover>=50cr                    days  245 trades   4887 gross +0.066 net -0.234 (t -2.5) net-vs-universe -0.053 (t -1.0) win 40% unfilled 0% | rolled: turnover 100% net -0.234 (t -2.5) vs-universe -0.053 (t -1.0) | 24:-0.23/-0.05
-  long K50 turnover>=2cr                     days  245 trades  12222 gross +0.103 net -0.197 (t -2.1) net-vs-universe +0.038 (t +0.8) win 41% unfilled 0% | rolled: turnover 100% net -0.197 (t -2.1) vs-universe +0.038 (t +0.8) | 24:-0.20/+0.04
-  long K50 turnover>=10cr                    days  245 trades  12227 gross +0.091 net -0.209 (t -2.3) net-vs-universe -0.005 (t -0.1) win 41% unfilled 0% | rolled: turnover 100% net -0.209 (t -2.3) vs-universe -0.005 (t -0.1) | 24:-0.21/-0.01
-  long K50 turnover>=50cr                    days  245 trades  12232 gross +0.033 net -0.267 (t -3.3) net-vs-universe -0.086 (t -2.1) win 40% unfilled 0% | rolled: turnover 100% net -0.267 (t -3.3) vs-universe -0.086 (t -2.1) | 24:-0.27/-0.09
-  short K20 turnover>=50cr                   days  245 trades   4880 gross +0.617 net +0.317 (t +2.8) net-vs-universe +0.135 (t +2.1) win 58% unfilled 0% | rolled: turnover 100% net +0.317 (t +2.8) vs-universe +0.135 (t +2.1) | 24:+0.32/+0.14
+MODEL T1 all grid0: rank correlation 0.1233 (t 19.8); top features [overnight 12% vol60 7% ret2 7% mkt1 6% mkt5 6% ret1 5% breadth 4% illiq 4%]
+  long K10 turnover>=2cr                     days  245 trades   2430 gross +0.217 net -0.083 (t -0.7) net-vs-universe +0.153 (t +2.0) win 43% unfilled 1% | rolled: turnover 100% net -0.083 (t -0.7) vs-universe +0.153 (t +2.0) | 24:-0.08/+0.15
+  long K10 turnover>=10cr                    days  245 trades   2432 gross +0.163 net -0.137 (t -1.2) net-vs-universe +0.066 (t +0.9) win 42% unfilled 1% | rolled: turnover 100% net -0.137 (t -1.2) vs-universe +0.066 (t +0.9) | 24:-0.14/+0.07
+  long K10 turnover>=50cr                    days  245 trades   2438 gross +0.053 net -0.247 (t -2.3) net-vs-universe -0.065 (t -0.9) win 40% unfilled 0% | rolled: turnover 100% net -0.247 (t -2.3) vs-universe -0.065 (t -0.9) | 24:-0.25/-0.07
+  long K20 turnover>=2cr                     days  245 trades   4878 gross +0.134 net -0.166 (t -1.6) net-vs-universe +0.070 (t +1.1) win 42% unfilled 0% | rolled: turnover 100% net -0.166 (t -1.6) vs-universe +0.070 (t +1.1) | 24:-0.17/+0.07
+  long K20 turnover>=10cr                    days  245 trades   4882 gross +0.112 net -0.188 (t -1.8) net-vs-universe +0.015 (t +0.3) win 41% unfilled 0% | rolled: turnover 100% net -0.188 (t -1.8) vs-universe +0.015 (t +0.3) | 24:-0.19/+0.02
+  long K20 turnover>=50cr                    days  245 trades   4884 gross +0.057 net -0.243 (t -2.6) net-vs-universe -0.061 (t -1.1) win 40% unfilled 0% | rolled: turnover 100% net -0.243 (t -2.6) vs-universe -0.061 (t -1.1) | 24:-0.24/-0.06
+  long K50 turnover>=2cr                     days  245 trades  12221 gross +0.101 net -0.199 (t -2.2) net-vs-universe +0.036 (t +0.8) win 41% unfilled 0% | rolled: turnover 100% net -0.199 (t -2.2) vs-universe +0.036 (t +0.8) | 24:-0.20/+0.04
+  long K50 turnover>=10cr                    days  245 trades  12223 gross +0.085 net -0.215 (t -2.4) net-vs-universe -0.012 (t -0.3) win 41% unfilled 0% | rolled: turnover 100% net -0.215 (t -2.4) vs-universe -0.012 (t -0.3) | 24:-0.22/-0.01
+  long K50 turnover>=50cr                    days  245 trades  12231 gross +0.038 net -0.262 (t -3.2) net-vs-universe -0.081 (t -1.9) win 40% unfilled 0% | rolled: turnover 100% net -0.262 (t -3.2) vs-universe -0.081 (t -1.9) | 24:-0.26/-0.08
+  short K20 turnover>=50cr                   days  245 trades   4878 gross +0.621 net +0.321 (t +2.8) net-vs-universe +0.139 (t +2.2) win 58% unfilled 0% | rolled: turnover 100% net +0.321 (t +2.8) vs-universe +0.139 (t +2.2) | 24:+0.32/+0.14
 
-MODEL T1 all grid1: rank correlation 0.1275 (t 21.3); top features [overnight 7% mkt5 6% breadth 5% mkt1 5% ret2 5% vol60 5% ret1 3% weekday 3%]
-  long K10 turnover>=2cr                     days  245 trades   2420 gross +0.300 net -0.000 (t -0.0) net-vs-universe +0.235 (t +2.7) win 43% unfilled 1% | rolled: turnover 100% net -0.000 (t -0.0) vs-universe +0.235 (t +2.7) | 24:-0.00/+0.24
-  long K10 turnover>=10cr                    days  245 trades   2426 gross +0.231 net -0.069 (t -0.5) net-vs-universe +0.134 (t +1.7) win 42% unfilled 1% | rolled: turnover 100% net -0.069 (t -0.5) vs-universe +0.134 (t +1.7) | 24:-0.07/+0.13
-  long K10 turnover>=50cr                    days  245 trades   2432 gross +0.116 net -0.184 (t -1.6) net-vs-universe -0.002 (t -0.0) win 41% unfilled 1% | rolled: turnover 100% net -0.184 (t -1.6) vs-universe -0.002 (t -0.0) | 24:-0.18/-0.00
-  long K20 turnover>=2cr                     days  245 trades   4867 gross +0.207 net -0.093 (t -0.8) net-vs-universe +0.143 (t +2.3) win 42% unfilled 1% | rolled: turnover 100% net -0.093 (t -0.8) vs-universe +0.143 (t +2.3) | 24:-0.09/+0.14
-  long K20 turnover>=10cr                    days  245 trades   4870 gross +0.133 net -0.167 (t -1.5) net-vs-universe +0.037 (t +0.6) win 41% unfilled 1% | rolled: turnover 100% net -0.167 (t -1.5) vs-universe +0.037 (t +0.6) | 24:-0.17/+0.04
-  long K20 turnover>=50cr                    days  245 trades   4879 gross +0.078 net -0.222 (t -2.2) net-vs-universe -0.040 (t -0.7) win 41% unfilled 0% | rolled: turnover 100% net -0.222 (t -2.2) vs-universe -0.040 (t -0.7) | 24:-0.22/-0.04
-  long K50 turnover>=2cr                     days  245 trades  12210 gross +0.130 net -0.170 (t -1.7) net-vs-universe +0.065 (t +1.4) win 41% unfilled 0% | rolled: turnover 100% net -0.170 (t -1.7) vs-universe +0.065 (t +1.4) | 24:-0.17/+0.07
-  long K50 turnover>=10cr                    days  245 trades  12219 gross +0.089 net -0.211 (t -2.2) net-vs-universe -0.008 (t -0.2) win 41% unfilled 0% | rolled: turnover 100% net -0.211 (t -2.2) vs-universe -0.008 (t -0.2) | 24:-0.21/-0.01
-  long K50 turnover>=50cr                    days  245 trades  12228 gross +0.063 net -0.237 (t -2.9) net-vs-universe -0.055 (t -1.4) win 40% unfilled 0% | rolled: turnover 100% net -0.237 (t -2.9) vs-universe -0.055 (t -1.4) | 24:-0.24/-0.06
-  short K20 turnover>=50cr                   days  245 trades   4881 gross +0.703 net +0.403 (t +3.6) net-vs-universe +0.222 (t +3.8) win 59% unfilled 0% | rolled: turnover 100% net +0.403 (t +3.6) vs-universe +0.222 (t +3.8) | 24:+0.40/+0.22
+MODEL T1 all grid1: rank correlation 0.1261 (t 21.1); top features [overnight 7% mkt5 6% mkt1 5% ret2 5% vol60 5% breadth 5% ret1 4% range 3%]
+  long K10 turnover>=2cr                     days  245 trades   2418 gross +0.336 net +0.036 (t +0.3) net-vs-universe +0.271 (t +3.2) win 44% unfilled 1% | rolled: turnover 100% net +0.036 (t +0.3) vs-universe +0.271 (t +3.2) | 24:+0.04/+0.27
+  long K10 turnover>=10cr                    days  245 trades   2423 gross +0.253 net -0.047 (t -0.4) net-vs-universe +0.156 (t +2.1) win 43% unfilled 1% | rolled: turnover 100% net -0.047 (t -0.4) vs-universe +0.156 (t +2.1) | 24:-0.05/+0.16
+  long K10 turnover>=50cr                    days  245 trades   2430 gross +0.137 net -0.163 (t -1.4) net-vs-universe +0.018 (t +0.3) win 42% unfilled 1% | rolled: turnover 100% net -0.163 (t -1.4) vs-universe +0.018 (t +0.3) | 24:-0.16/+0.02
+  long K20 turnover>=2cr                     days  245 trades   4864 gross +0.257 net -0.043 (t -0.4) net-vs-universe +0.193 (t +3.1) win 43% unfilled 1% | rolled: turnover 100% net -0.043 (t -0.4) vs-universe +0.193 (t +3.1) | 24:-0.04/+0.19
+  long K20 turnover>=10cr                    days  245 trades   4871 gross +0.206 net -0.094 (t -0.9) net-vs-universe +0.109 (t +1.9) win 42% unfilled 1% | rolled: turnover 100% net -0.094 (t -0.9) vs-universe +0.109 (t +1.9) | 24:-0.09/+0.11
+  long K20 turnover>=50cr                    days  245 trades   4879 gross +0.093 net -0.207 (t -2.1) net-vs-universe -0.025 (t -0.4) win 41% unfilled 0% | rolled: turnover 100% net -0.207 (t -2.1) vs-universe -0.025 (t -0.4) | 24:-0.21/-0.02
+  long K50 turnover>=2cr                     days  245 trades  12204 gross +0.156 net -0.144 (t -1.4) net-vs-universe +0.092 (t +2.0) win 42% unfilled 0% | rolled: turnover 100% net -0.144 (t -1.4) vs-universe +0.092 (t +2.0) | 24:-0.14/+0.09
+  long K50 turnover>=10cr                    days  245 trades  12213 gross +0.116 net -0.184 (t -1.9) net-vs-universe +0.019 (t +0.4) win 41% unfilled 0% | rolled: turnover 100% net -0.184 (t -1.9) vs-universe +0.019 (t +0.4) | 24:-0.18/+0.02
+  long K50 turnover>=50cr                    days  245 trades  12225 gross +0.069 net -0.231 (t -2.7) net-vs-universe -0.049 (t -1.2) win 41% unfilled 0% | rolled: turnover 100% net -0.231 (t -2.7) vs-universe -0.049 (t -1.2) | 24:-0.23/-0.05
+  short K20 turnover>=50cr                   days  245 trades   4880 gross +0.708 net +0.408 (t +3.7) net-vs-universe +0.226 (t +3.9) win 59% unfilled 0% | rolled: turnover 100% net +0.408 (t +3.7) vs-universe +0.226 (t +3.9) | 24:+0.41/+0.23
 
-MODEL T5 price grid0: rank correlation 0.0745 (t 7.3); top features [mkt5 7% mkt20 7% ret2 6% mktvol 6% vol60 6% month 5% hi250 5% ret1 5%]
-  long K10 turnover>=2cr                     days  240 trades   2398 gross +1.190 net +0.740 (t +1.4) net-vs-universe +0.247 (t +1.1) win 49% unfilled 0% | rolled: turnover 85% net +0.806 (t +1.6) vs-universe +0.313 (t +1.4) | 24:+0.74/+0.25
-  long K10 turnover>=10cr                    days  240 trades   2397 gross +1.193 net +0.743 (t +1.3) net-vs-universe +0.245 (t +1.0) win 50% unfilled 0% | rolled: turnover 81% net +0.829 (t +1.5) vs-universe +0.331 (t +1.3) | 24:+0.74/+0.24
-  long K10 turnover>=50cr                    days  240 trades   2396 gross +1.397 net +0.947 (t +1.8) net-vs-universe +0.533 (t +2.0) win 53% unfilled 0% | rolled: turnover 76% net +1.054 (t +2.0) vs-universe +0.640 (t +2.4) | 24:+0.95/+0.53
-  long K20 turnover>=2cr                     days  240 trades   4795 gross +1.271 net +0.821 (t +1.6) net-vs-universe +0.328 (t +1.6) win 50% unfilled 0% | rolled: turnover 82% net +0.902 (t +1.8) vs-universe +0.409 (t +2.1) | 24:+0.82/+0.33
-  long K20 turnover>=10cr                    days  240 trades   4794 gross +1.317 net +0.867 (t +1.6) net-vs-universe +0.369 (t +1.7) win 51% unfilled 0% | rolled: turnover 79% net +0.964 (t +1.8) vs-universe +0.466 (t +2.1) | 24:+0.87/+0.37
-  long K20 turnover>=50cr                    days  240 trades   4794 gross +1.216 net +0.766 (t +1.6) net-vs-universe +0.352 (t +1.7) win 53% unfilled 0% | rolled: turnover 70% net +0.901 (t +1.8) vs-universe +0.487 (t +2.3) | 24:+0.77/+0.35
-  long K50 turnover>=2cr                     days  240 trades  11985 gross +1.222 net +0.772 (t +1.6) net-vs-universe +0.279 (t +1.8) win 50% unfilled 0% | rolled: turnover 77% net +0.874 (t +1.8) vs-universe +0.381 (t +2.4) | 24:+0.77/+0.28
-  long K50 turnover>=10cr                    days  240 trades  11986 gross +1.211 net +0.761 (t +1.6) net-vs-universe +0.263 (t +1.7) win 51% unfilled 0% | rolled: turnover 71% net +0.892 (t +1.8) vs-universe +0.394 (t +2.5) | 24:+0.76/+0.26
-  long K50 turnover>=50cr                    days  240 trades  11988 gross +1.037 net +0.587 (t +1.3) net-vs-universe +0.173 (t +1.2) win 51% unfilled 0% | rolled: turnover 58% net +0.775 (t +1.7) vs-universe +0.361 (t +2.4) | 24:+0.59/+0.17
+MODEL T5 price grid0: rank correlation 0.0744 (t 7.4); top features [mkt5 8% mkt20 7% mktvol 6% ret2 6% vol60 6% ret1 5% hi250 5% month 5%]
+  long K10 turnover>=2cr                     days  240 trades   2396 gross +1.108 net +0.658 (t +1.3) net-vs-universe +0.165 (t +0.8) win 49% unfilled 0% | rolled: turnover 87% net +0.719 (t +1.4) vs-universe +0.226 (t +1.1) | 24:+0.66/+0.16
+  long K10 turnover>=10cr                    days  240 trades   2398 gross +1.097 net +0.647 (t +1.2) net-vs-universe +0.149 (t +0.6) win 50% unfilled 0% | rolled: turnover 83% net +0.725 (t +1.3) vs-universe +0.227 (t +1.0) | 24:+0.65/+0.15
+  long K10 turnover>=50cr                    days  240 trades   2398 gross +1.106 net +0.656 (t +1.3) net-vs-universe +0.242 (t +1.1) win 51% unfilled 0% | rolled: turnover 76% net +0.763 (t +1.5) vs-universe +0.349 (t +1.5) | 24:+0.66/+0.24
+  long K20 turnover>=2cr                     days  240 trades   4793 gross +1.149 net +0.699 (t +1.4) net-vs-universe +0.205 (t +1.1) win 50% unfilled 0% | rolled: turnover 83% net +0.773 (t +1.6) vs-universe +0.280 (t +1.6) | 24:+0.70/+0.21
+  long K20 turnover>=10cr                    days  240 trades   4794 gross +1.123 net +0.673 (t +1.3) net-vs-universe +0.175 (t +0.8) win 50% unfilled 0% | rolled: turnover 79% net +0.767 (t +1.5) vs-universe +0.269 (t +1.3) | 24:+0.67/+0.17
+  long K20 turnover>=50cr                    days  240 trades   4795 gross +1.113 net +0.663 (t +1.4) net-vs-universe +0.249 (t +1.4) win 52% unfilled 0% | rolled: turnover 71% net +0.792 (t +1.7) vs-universe +0.377 (t +2.1) | 24:+0.66/+0.25
+  long K50 turnover>=2cr                     days  240 trades  11985 gross +1.164 net +0.714 (t +1.4) net-vs-universe +0.220 (t +1.4) win 50% unfilled 0% | rolled: turnover 78% net +0.815 (t +1.7) vs-universe +0.321 (t +2.0) | 24:+0.71/+0.22
+  long K50 turnover>=10cr                    days  240 trades  11987 gross +1.109 net +0.659 (t +1.4) net-vs-universe +0.161 (t +1.1) win 50% unfilled 0% | rolled: turnover 71% net +0.788 (t +1.6) vs-universe +0.290 (t +2.0) | 24:+0.66/+0.16
+  long K50 turnover>=50cr                    days  240 trades  11986 gross +1.007 net +0.557 (t +1.2) net-vs-universe +0.142 (t +1.0) win 51% unfilled 0% | rolled: turnover 59% net +0.743 (t +1.7) vs-universe +0.328 (t +2.2) | 24:+0.56/+0.14
 
-MODEL T5 price grid1: rank correlation 0.0768 (t 7.7); top features [mktvol 7% mkt20 6% mkt5 6% month 5% price 5% vol60 4% hi250 4% ret2 3%]
-  long K10 turnover>=2cr                     days  240 trades   2396 gross +1.289 net +0.839 (t +1.6) net-vs-universe +0.346 (t +1.5) win 49% unfilled 0% | rolled: turnover 89% net +0.887 (t +1.7) vs-universe +0.394 (t +1.7) | 24:+0.84/+0.35
-  long K10 turnover>=10cr                    days  240 trades   2395 gross +1.490 net +1.040 (t +1.9) net-vs-universe +0.542 (t +2.1) win 51% unfilled 0% | rolled: turnover 86% net +1.105 (t +2.1) vs-universe +0.607 (t +2.4) | 24:+1.04/+0.54
-  long K10 turnover>=50cr                    days  240 trades   2397 gross +1.441 net +0.991 (t +1.9) net-vs-universe +0.576 (t +2.0) win 52% unfilled 0% | rolled: turnover 81% net +1.077 (t +2.0) vs-universe +0.663 (t +2.3) | 24:+0.99/+0.58
-  long K20 turnover>=2cr                     days  240 trades   4792 gross +1.338 net +0.888 (t +1.8) net-vs-universe +0.395 (t +2.0) win 50% unfilled 0% | rolled: turnover 86% net +0.952 (t +1.9) vs-universe +0.458 (t +2.3) | 24:+0.89/+0.39
-  long K20 turnover>=10cr                    days  240 trades   4793 gross +1.378 net +0.928 (t +1.8) net-vs-universe +0.430 (t +2.1) win 51% unfilled 0% | rolled: turnover 82% net +1.010 (t +2.0) vs-universe +0.512 (t +2.5) | 24:+0.93/+0.43
-  long K20 turnover>=50cr                    days  240 trades   4794 gross +1.219 net +0.769 (t +1.6) net-vs-universe +0.355 (t +1.7) win 52% unfilled 0% | rolled: turnover 76% net +0.878 (t +1.8) vs-universe +0.464 (t +2.2) | 24:+0.77/+0.35
-  long K50 turnover>=2cr                     days  240 trades  11986 gross +1.201 net +0.751 (t +1.6) net-vs-universe +0.258 (t +1.7) win 50% unfilled 0% | rolled: turnover 80% net +0.839 (t +1.7) vs-universe +0.346 (t +2.3) | 24:+0.75/+0.26
-  long K50 turnover>=10cr                    days  240 trades  11983 gross +1.154 net +0.704 (t +1.5) net-vs-universe +0.206 (t +1.4) win 50% unfilled 0% | rolled: turnover 75% net +0.818 (t +1.7) vs-universe +0.320 (t +2.1) | 24:+0.70/+0.21
-  long K50 turnover>=50cr                    days  240 trades  11986 gross +0.954 net +0.504 (t +1.2) net-vs-universe +0.090 (t +0.7) win 50% unfilled 0% | rolled: turnover 64% net +0.665 (t +1.6) vs-universe +0.251 (t +1.9) | 24:+0.50/+0.09
+MODEL T5 price grid1: rank correlation 0.0774 (t 7.8); top features [mktvol 7% mkt20 7% mkt5 6% month 5% price 5% vol60 4% hi250 4% ret2 4%]
+  long K10 turnover>=2cr                     days  240 trades   2396 gross +1.443 net +0.993 (t +1.9) net-vs-universe +0.500 (t +2.2) win 50% unfilled 0% | rolled: turnover 89% net +1.044 (t +2.0) vs-universe +0.550 (t +2.4) | 24:+0.99/+0.50
+  long K10 turnover>=10cr                    days  240 trades   2396 gross +1.544 net +1.094 (t +2.0) net-vs-universe +0.596 (t +2.3) win 51% unfilled 0% | rolled: turnover 85% net +1.162 (t +2.2) vs-universe +0.664 (t +2.5) | 24:+1.09/+0.60
+  long K10 turnover>=50cr                    days  240 trades   2398 gross +1.284 net +0.834 (t +1.5) net-vs-universe +0.420 (t +1.4) win 52% unfilled 0% | rolled: turnover 81% net +0.921 (t +1.6) vs-universe +0.507 (t +1.6) | 24:+0.83/+0.42
+  long K20 turnover>=2cr                     days  240 trades   4793 gross +1.383 net +0.933 (t +1.8) net-vs-universe +0.439 (t +2.0) win 50% unfilled 0% | rolled: turnover 85% net +0.999 (t +1.9) vs-universe +0.505 (t +2.3) | 24:+0.93/+0.44
+  long K20 turnover>=10cr                    days  240 trades   4795 gross +1.276 net +0.826 (t +1.6) net-vs-universe +0.328 (t +1.5) win 51% unfilled 0% | rolled: turnover 81% net +0.913 (t +1.8) vs-universe +0.415 (t +1.9) | 24:+0.83/+0.33
+  long K20 turnover>=50cr                    days  240 trades   4794 gross +1.217 net +0.767 (t +1.6) net-vs-universe +0.352 (t +1.6) win 51% unfilled 0% | rolled: turnover 75% net +0.880 (t +1.8) vs-universe +0.465 (t +2.1) | 24:+0.77/+0.35
+  long K50 turnover>=2cr                     days  240 trades  11985 gross +1.212 net +0.762 (t +1.5) net-vs-universe +0.268 (t +1.6) win 50% unfilled 0% | rolled: turnover 80% net +0.853 (t +1.7) vs-universe +0.360 (t +2.2) | 24:+0.76/+0.27
+  long K50 turnover>=10cr                    days  240 trades  11987 gross +1.079 net +0.629 (t +1.3) net-vs-universe +0.131 (t +0.8) win 50% unfilled 0% | rolled: turnover 74% net +0.746 (t +1.5) vs-universe +0.248 (t +1.5) | 24:+0.63/+0.13
+  long K50 turnover>=50cr                    days  240 trades  11988 gross +0.954 net +0.504 (t +1.2) net-vs-universe +0.090 (t +0.7) win 50% unfilled 0% | rolled: turnover 64% net +0.668 (t +1.6) vs-universe +0.254 (t +1.9) | 24:+0.50/+0.09
 
-MODEL T5 all grid0: rank correlation 0.0766 (t 7.5); top features [mkt5 7% mkt20 7% ret2 6% mktvol 6% vol60 6% ret1 5% month 4% hi250 4%]
-  long K10 turnover>=2cr                     days  240 trades   2399 gross +1.274 net +0.824 (t +1.6) net-vs-universe +0.330 (t +1.4) win 51% unfilled 0% | rolled: turnover 86% net +0.885 (t +1.7) vs-universe +0.392 (t +1.7) | 24:+0.82/+0.33
-  long K10 turnover>=10cr                    days  240 trades   2398 gross +1.219 net +0.769 (t +1.4) net-vs-universe +0.271 (t +1.1) win 50% unfilled 0% | rolled: turnover 83% net +0.847 (t +1.6) vs-universe +0.349 (t +1.5) | 24:+0.77/+0.27
-  long K10 turnover>=50cr                    days  240 trades   2397 gross +1.235 net +0.785 (t +1.5) net-vs-universe +0.371 (t +1.5) win 52% unfilled 0% | rolled: turnover 78% net +0.883 (t +1.7) vs-universe +0.469 (t +1.9) | 24:+0.79/+0.37
-  long K20 turnover>=2cr                     days  240 trades   4796 gross +1.150 net +0.700 (t +1.4) net-vs-universe +0.207 (t +1.0) win 49% unfilled 0% | rolled: turnover 84% net +0.773 (t +1.5) vs-universe +0.280 (t +1.4) | 24:+0.70/+0.21
-  long K20 turnover>=10cr                    days  240 trades   4795 gross +1.151 net +0.701 (t +1.3) net-vs-universe +0.203 (t +0.9) win 50% unfilled 0% | rolled: turnover 80% net +0.793 (t +1.5) vs-universe +0.295 (t +1.4) | 24:+0.70/+0.20
-  long K20 turnover>=50cr                    days  240 trades   4796 gross +1.130 net +0.680 (t +1.4) net-vs-universe +0.266 (t +1.2) win 52% unfilled 0% | rolled: turnover 71% net +0.811 (t +1.6) vs-universe +0.397 (t +1.9) | 24:+0.68/+0.27
-  long K50 turnover>=2cr                     days  240 trades  11989 gross +1.077 net +0.627 (t +1.2) net-vs-universe +0.133 (t +0.8) win 49% unfilled 0% | rolled: turnover 78% net +0.725 (t +1.4) vs-universe +0.232 (t +1.4) | 24:+0.63/+0.13
-  long K50 turnover>=10cr                    days  240 trades  11989 gross +1.096 net +0.646 (t +1.3) net-vs-universe +0.148 (t +0.9) win 50% unfilled 0% | rolled: turnover 72% net +0.772 (t +1.6) vs-universe +0.274 (t +1.6) | 24:+0.65/+0.15
-  long K50 turnover>=50cr                    days  240 trades  11985 gross +1.024 net +0.574 (t +1.3) net-vs-universe +0.159 (t +1.0) win 51% unfilled 0% | rolled: turnover 58% net +0.762 (t +1.7) vs-universe +0.348 (t +2.2) | 24:+0.57/+0.16
+MODEL T5 all grid0: rank correlation 0.0757 (t 7.5); top features [mkt5 7% mkt20 7% mktvol 6% ret2 6% vol60 6% ret1 5% month 4% hi250 4%]
+  long K10 turnover>=2cr                     days  240 trades   2400 gross +1.269 net +0.819 (t +1.6) net-vs-universe +0.325 (t +1.3) win 51% unfilled 0% | rolled: turnover 86% net +0.881 (t +1.7) vs-universe +0.388 (t +1.6) | 24:+0.82/+0.33
+  long K10 turnover>=10cr                    days  240 trades   2398 gross +1.153 net +0.703 (t +1.3) net-vs-universe +0.205 (t +0.8) win 50% unfilled 0% | rolled: turnover 82% net +0.785 (t +1.4) vs-universe +0.286 (t +1.2) | 24:+0.70/+0.20
+  long K10 turnover>=50cr                    days  240 trades   2396 gross +1.186 net +0.736 (t +1.4) net-vs-universe +0.321 (t +1.2) win 52% unfilled 0% | rolled: turnover 77% net +0.841 (t +1.6) vs-universe +0.427 (t +1.6) | 24:+0.74/+0.32
+  long K20 turnover>=2cr                     days  240 trades   4796 gross +1.144 net +0.694 (t +1.4) net-vs-universe +0.201 (t +1.0) win 49% unfilled 0% | rolled: turnover 83% net +0.769 (t +1.5) vs-universe +0.276 (t +1.4) | 24:+0.69/+0.20
+  long K20 turnover>=10cr                    days  240 trades   4797 gross +1.155 net +0.705 (t +1.4) net-vs-universe +0.207 (t +1.1) win 51% unfilled 0% | rolled: turnover 78% net +0.802 (t +1.6) vs-universe +0.304 (t +1.6) | 24:+0.70/+0.21
+  long K20 turnover>=50cr                    days  240 trades   4793 gross +1.096 net +0.646 (t +1.3) net-vs-universe +0.232 (t +1.1) win 52% unfilled 0% | rolled: turnover 71% net +0.777 (t +1.6) vs-universe +0.363 (t +1.7) | 24:+0.65/+0.23
+  long K50 turnover>=2cr                     days  240 trades  11989 gross +1.101 net +0.651 (t +1.3) net-vs-universe +0.158 (t +1.0) win 49% unfilled 0% | rolled: turnover 78% net +0.749 (t +1.5) vs-universe +0.255 (t +1.6) | 24:+0.65/+0.16
+  long K50 turnover>=10cr                    days  240 trades  11985 gross +1.071 net +0.621 (t +1.3) net-vs-universe +0.123 (t +0.7) win 50% unfilled 0% | rolled: turnover 72% net +0.747 (t +1.5) vs-universe +0.249 (t +1.5) | 24:+0.62/+0.12
+  long K50 turnover>=50cr                    days  240 trades  11983 gross +1.012 net +0.562 (t +1.3) net-vs-universe +0.148 (t +1.0) win 51% unfilled 0% | rolled: turnover 58% net +0.751 (t +1.7) vs-universe +0.337 (t +2.2) | 24:+0.56/+0.15
 
-MODEL T5 all grid1: rank correlation 0.0807 (t 8.2); top features [mktvol 7% mkt20 7% mkt5 6% month 5% vol60 4% price 4% ret2 4% hi250 3%]
-  long K10 turnover>=2cr                     days  240 trades   2397 gross +1.400 net +0.950 (t +1.9) net-vs-universe +0.456 (t +2.0) win 50% unfilled 0% | rolled: turnover 90% net +0.993 (t +2.0) vs-universe +0.500 (t +2.2) | 24:+0.95/+0.46
-  long K10 turnover>=10cr                    days  240 trades   2396 gross +1.295 net +0.845 (t +1.6) net-vs-universe +0.346 (t +1.5) win 52% unfilled 0% | rolled: turnover 86% net +0.906 (t +1.7) vs-universe +0.408 (t +1.8) | 24:+0.84/+0.35
-  long K10 turnover>=50cr                    days  240 trades   2396 gross +1.088 net +0.638 (t +1.3) net-vs-universe +0.224 (t +1.0) win 51% unfilled 0% | rolled: turnover 81% net +0.723 (t +1.5) vs-universe +0.309 (t +1.3) | 24:+0.64/+0.22
-  long K20 turnover>=2cr                     days  240 trades   4793 gross +1.226 net +0.776 (t +1.5) net-vs-universe +0.282 (t +1.4) win 50% unfilled 0% | rolled: turnover 87% net +0.834 (t +1.7) vs-universe +0.341 (t +1.7) | 24:+0.78/+0.28
-  long K20 turnover>=10cr                    days  240 trades   4791 gross +1.236 net +0.786 (t +1.5) net-vs-universe +0.288 (t +1.4) win 51% unfilled 0% | rolled: turnover 83% net +0.864 (t +1.7) vs-universe +0.366 (t +1.8) | 24:+0.79/+0.29
-  long K20 turnover>=50cr                    days  240 trades   4794 gross +1.153 net +0.703 (t +1.5) net-vs-universe +0.289 (t +1.3) win 51% unfilled 0% | rolled: turnover 75% net +0.816 (t +1.7) vs-universe +0.402 (t +1.9) | 24:+0.70/+0.29
-  long K50 turnover>=2cr                     days  240 trades  11984 gross +1.163 net +0.713 (t +1.5) net-vs-universe +0.220 (t +1.5) win 50% unfilled 0% | rolled: turnover 81% net +0.801 (t +1.7) vs-universe +0.308 (t +2.1) | 24:+0.71/+0.22
-  long K50 turnover>=10cr                    days  240 trades  11984 gross +1.126 net +0.676 (t +1.4) net-vs-universe +0.178 (t +1.1) win 50% unfilled 0% | rolled: turnover 75% net +0.790 (t +1.6) vs-universe +0.292 (t +1.8) | 24:+0.68/+0.18
-  long K50 turnover>=50cr                    days  240 trades  11987 gross +1.004 net +0.554 (t +1.3) net-vs-universe +0.140 (t +1.0) win 51% unfilled 0% | rolled: turnover 63% net +0.720 (t +1.7) vs-universe +0.306 (t +2.1) | 24:+0.55/+0.14
+MODEL T5 all grid1: rank correlation 0.0780 (t 7.9); top features [mktvol 7% mkt20 6% mkt5 6% month 5% vol60 4% price 4% ret2 4% hi250 3%]
+  long K10 turnover>=2cr                     days  240 trades   2395 gross +1.553 net +1.103 (t +2.2) net-vs-universe +0.609 (t +2.6) win 51% unfilled 0% | rolled: turnover 91% net +1.144 (t +2.3) vs-universe +0.650 (t +2.8) | 24:+1.10/+0.61
+  long K10 turnover>=10cr                    days  240 trades   2396 gross +1.223 net +0.773 (t +1.5) net-vs-universe +0.274 (t +1.2) win 50% unfilled 0% | rolled: turnover 86% net +0.837 (t +1.6) vs-universe +0.338 (t +1.4) | 24:+0.77/+0.27
+  long K10 turnover>=50cr                    days  240 trades   2397 gross +1.018 net +0.568 (t +1.1) net-vs-universe +0.153 (t +0.6) win 51% unfilled 0% | rolled: turnover 80% net +0.658 (t +1.3) vs-universe +0.244 (t +1.0) | 24:+0.57/+0.15
+  long K20 turnover>=2cr                     days  240 trades   4794 gross +1.278 net +0.828 (t +1.6) net-vs-universe +0.335 (t +1.7) win 50% unfilled 0% | rolled: turnover 87% net +0.885 (t +1.8) vs-universe +0.392 (t +2.0) | 24:+0.83/+0.34
+  long K20 turnover>=10cr                    days  240 trades   4792 gross +1.207 net +0.757 (t +1.5) net-vs-universe +0.259 (t +1.3) win 50% unfilled 0% | rolled: turnover 82% net +0.837 (t +1.6) vs-universe +0.338 (t +1.7) | 24:+0.76/+0.26
+  long K20 turnover>=50cr                    days  240 trades   4794 gross +1.104 net +0.654 (t +1.4) net-vs-universe +0.240 (t +1.2) win 51% unfilled 0% | rolled: turnover 74% net +0.771 (t +1.6) vs-universe +0.356 (t +1.8) | 24:+0.65/+0.24
+  long K50 turnover>=2cr                     days  240 trades  11986 gross +1.215 net +0.765 (t +1.5) net-vs-universe +0.272 (t +1.6) win 50% unfilled 0% | rolled: turnover 80% net +0.853 (t +1.7) vs-universe +0.360 (t +2.2) | 24:+0.77/+0.27
+  long K50 turnover>=10cr                    days  240 trades  11988 gross +1.118 net +0.668 (t +1.4) net-vs-universe +0.170 (t +1.0) win 50% unfilled 0% | rolled: turnover 74% net +0.786 (t +1.6) vs-universe +0.288 (t +1.8) | 24:+0.67/+0.17
+  long K50 turnover>=50cr                    days  240 trades  11987 gross +0.897 net +0.447 (t +1.0) net-vs-universe +0.033 (t +0.2) win 50% unfilled 0% | rolled: turnover 63% net +0.614 (t +1.4) vs-universe +0.200 (t +1.5) | 24:+0.45/+0.03
 
-MODEL T20 price grid0: rank correlation 0.0440 (t 2.2); top features [month 14% price 9% vol60 8% mktvol 7% mom12_1 6% lo250 6% hi250 4% ret120 4%]
-  long K10 turnover>=2cr                     days  225 trades   2246 gross +2.852 net +2.402 (t +1.3) net-vs-universe +0.334 (t +0.3) win 52% unfilled 0% | rolled: turnover 83% net +2.479 (t +1.3) vs-universe +0.412 (t +0.4) | 24:+2.40/+0.33
-  long K10 turnover>=10cr                    days  225 trades   2247 gross +2.674 net +2.224 (t +1.2) net-vs-universe +0.166 (t +0.2) win 53% unfilled 0% | rolled: turnover 81% net +2.310 (t +1.2) vs-universe +0.252 (t +0.2) | 24:+2.22/+0.17
-  long K10 turnover>=50cr                    days  225 trades   2247 gross +3.122 net +2.672 (t +1.6) net-vs-universe +0.922 (t +0.9) win 53% unfilled 0% | rolled: turnover 74% net +2.789 (t +1.7) vs-universe +1.039 (t +1.0) | 24:+2.67/+0.92
-  long K20 turnover>=2cr                     days  225 trades   4493 gross +3.069 net +2.619 (t +1.6) net-vs-universe +0.552 (t +0.7) win 52% unfilled 0% | rolled: turnover 81% net +2.707 (t +1.6) vs-universe +0.640 (t +0.8) | 24:+2.62/+0.55
-  long K20 turnover>=10cr                    days  225 trades   4496 gross +3.055 net +2.605 (t +1.6) net-vs-universe +0.546 (t +0.6) win 53% unfilled 0% | rolled: turnover 77% net +2.707 (t +1.7) vs-universe +0.649 (t +0.8) | 24:+2.60/+0.55
-  long K20 turnover>=50cr                    days  225 trades   4495 gross +2.503 net +2.053 (t +1.5) net-vs-universe +0.303 (t +0.4) win 52% unfilled 0% | rolled: turnover 68% net +2.198 (t +1.6) vs-universe +0.448 (t +0.6) | 24:+2.05/+0.30
-  long K50 turnover>=2cr                     days  225 trades  11233 gross +3.008 net +2.558 (t +1.7) net-vs-universe +0.491 (t +0.8) win 51% unfilled 0% | rolled: turnover 74% net +2.677 (t +1.8) vs-universe +0.610 (t +0.9) | 24:+2.56/+0.49
-  long K50 turnover>=10cr                    days  225 trades  11238 gross +2.917 net +2.467 (t +1.7) net-vs-universe +0.409 (t +0.6) win 52% unfilled 0% | rolled: turnover 68% net +2.610 (t +1.8) vs-universe +0.552 (t +0.9) | 24:+2.47/+0.41
-  long K50 turnover>=50cr                    days  225 trades  11236 gross +2.347 net +1.897 (t +1.5) net-vs-universe +0.148 (t +0.3) win 51% unfilled 0% | rolled: turnover 57% net +2.090 (t +1.6) vs-universe +0.340 (t +0.7) | 24:+1.90/+0.15
+MODEL T20 price grid0: rank correlation 0.0487 (t 2.5); top features [month 13% price 9% vol60 9% mktvol 7% mom12_1 7% lo250 6% beta60 4% hi250 4%]
+  long K10 turnover>=2cr                     days  225 trades   2246 gross +3.239 net +2.789 (t +1.5) net-vs-universe +0.722 (t +0.7) win 51% unfilled 0% | rolled: turnover 83% net +2.864 (t +1.5) vs-universe +0.796 (t +0.8) | 24:+2.79/+0.72
+  long K10 turnover>=10cr                    days  225 trades   2249 gross +3.108 net +2.658 (t +1.3) net-vs-universe +0.599 (t +0.5) win 53% unfilled 0% | rolled: turnover 80% net +2.748 (t +1.3) vs-universe +0.689 (t +0.6) | 24:+2.66/+0.60
+  long K10 turnover>=50cr                    days  225 trades   2247 gross +2.740 net +2.290 (t +1.4) net-vs-universe +0.540 (t +0.5) win 53% unfilled 0% | rolled: turnover 75% net +2.402 (t +1.5) vs-universe +0.652 (t +0.7) | 24:+2.29/+0.54
+  long K20 turnover>=2cr                     days  225 trades   4493 gross +3.233 net +2.783 (t +1.7) net-vs-universe +0.715 (t +0.9) win 52% unfilled 0% | rolled: turnover 79% net +2.876 (t +1.8) vs-universe +0.809 (t +1.0) | 24:+2.78/+0.72
+  long K20 turnover>=10cr                    days  225 trades   4496 gross +2.869 net +2.419 (t +1.5) net-vs-universe +0.360 (t +0.4) win 53% unfilled 0% | rolled: turnover 76% net +2.526 (t +1.5) vs-universe +0.467 (t +0.5) | 24:+2.42/+0.36
+  long K20 turnover>=50cr                    days  225 trades   4495 gross +2.552 net +2.102 (t +1.5) net-vs-universe +0.352 (t +0.5) win 52% unfilled 0% | rolled: turnover 68% net +2.245 (t +1.6) vs-universe +0.494 (t +0.6) | 24:+2.10/+0.35
+  long K50 turnover>=2cr                     days  225 trades  11235 gross +3.079 net +2.629 (t +1.7) net-vs-universe +0.561 (t +0.9) win 51% unfilled 0% | rolled: turnover 73% net +2.751 (t +1.8) vs-universe +0.684 (t +1.1) | 24:+2.63/+0.56
+  long K50 turnover>=10cr                    days  225 trades  11242 gross +2.925 net +2.475 (t +1.7) net-vs-universe +0.416 (t +0.6) win 52% unfilled 0% | rolled: turnover 68% net +2.619 (t +1.8) vs-universe +0.560 (t +0.8) | 24:+2.48/+0.42
+  long K50 turnover>=50cr                    days  225 trades  11237 gross +2.427 net +1.977 (t +1.5) net-vs-universe +0.226 (t +0.5) win 51% unfilled 0% | rolled: turnover 57% net +2.171 (t +1.7) vs-universe +0.421 (t +0.9) | 24:+1.98/+0.23
 
-MODEL T20 price grid1: rank correlation 0.0499 (t 3.0); top features [month 12% mktvol 9% price 8% vol60 6% mom12_1 5% lo250 5% ret120 5% illiq 5%]
-  long K10 turnover>=2cr                     days  225 trades   2246 gross +2.654 net +2.204 (t +1.2) net-vs-universe +0.137 (t +0.1) win 49% unfilled 0% | rolled: turnover 89% net +2.253 (t +1.2) vs-universe +0.185 (t +0.2) | 24:+2.20/+0.14
-  long K10 turnover>=10cr                    days  225 trades   2246 gross +2.904 net +2.454 (t +1.3) net-vs-universe +0.395 (t +0.4) win 52% unfilled 0% | rolled: turnover 86% net +2.515 (t +1.4) vs-universe +0.457 (t +0.5) | 24:+2.45/+0.40
-  long K10 turnover>=50cr                    days  225 trades   2248 gross +3.282 net +2.832 (t +1.6) net-vs-universe +1.082 (t +1.0) win 52% unfilled 0% | rolled: turnover 83% net +2.908 (t +1.7) vs-universe +1.158 (t +1.1) | 24:+2.83/+1.08
-  long K20 turnover>=2cr                     days  225 trades   4494 gross +2.727 net +2.277 (t +1.4) net-vs-universe +0.210 (t +0.3) win 50% unfilled 0% | rolled: turnover 87% net +2.336 (t +1.4) vs-universe +0.269 (t +0.4) | 24:+2.28/+0.21
-  long K20 turnover>=10cr                    days  225 trades   4495 gross +2.918 net +2.468 (t +1.5) net-vs-universe +0.410 (t +0.5) win 52% unfilled 0% | rolled: turnover 83% net +2.543 (t +1.6) vs-universe +0.485 (t +0.6) | 24:+2.47/+0.41
-  long K20 turnover>=50cr                    days  225 trades   4498 gross +2.853 net +2.403 (t +1.7) net-vs-universe +0.653 (t +0.9) win 52% unfilled 0% | rolled: turnover 78% net +2.500 (t +1.7) vs-universe +0.750 (t +1.1) | 24:+2.40/+0.65
-  long K50 turnover>=2cr                     days  225 trades  11240 gross +2.879 net +2.429 (t +1.6) net-vs-universe +0.362 (t +0.6) win 50% unfilled 0% | rolled: turnover 81% net +2.515 (t +1.7) vs-universe +0.448 (t +0.7) | 24:+2.43/+0.36
-  long K50 turnover>=10cr                    days  225 trades  11243 gross +3.135 net +2.685 (t +1.8) net-vs-universe +0.627 (t +1.0) win 52% unfilled 0% | rolled: turnover 76% net +2.792 (t +1.8) vs-universe +0.734 (t +1.2) | 24:+2.68/+0.63
-  long K50 turnover>=50cr                    days  225 trades  11242 gross +2.261 net +1.811 (t +1.4) net-vs-universe +0.061 (t +0.1) win 50% unfilled 0% | rolled: turnover 66% net +1.962 (t +1.6) vs-universe +0.212 (t +0.5) | 24:+1.81/+0.06
+MODEL T20 price grid1: rank correlation 0.0503 (t 2.9); top features [month 12% price 8% mktvol 8% vol60 6% mom12_1 6% lo250 5% illiq 5% ret120 5%]
+  long K10 turnover>=2cr                     days  225 trades   2247 gross +2.910 net +2.460 (t +1.4) net-vs-universe +0.392 (t +0.5) win 51% unfilled 0% | rolled: turnover 89% net +2.510 (t +1.4) vs-universe +0.442 (t +0.5) | 24:+2.46/+0.39
+  long K10 turnover>=10cr                    days  225 trades   2248 gross +2.906 net +2.456 (t +1.4) net-vs-universe +0.397 (t +0.5) win 52% unfilled 0% | rolled: turnover 86% net +2.521 (t +1.5) vs-universe +0.462 (t +0.5) | 24:+2.46/+0.40
+  long K10 turnover>=50cr                    days  225 trades   2247 gross +3.453 net +3.003 (t +1.7) net-vs-universe +1.253 (t +1.2) win 53% unfilled 0% | rolled: turnover 82% net +3.085 (t +1.8) vs-universe +1.335 (t +1.3) | 24:+3.00/+1.25
+  long K20 turnover>=2cr                     days  225 trades   4495 gross +2.993 net +2.543 (t +1.6) net-vs-universe +0.475 (t +0.7) win 50% unfilled 0% | rolled: turnover 86% net +2.604 (t +1.6) vs-universe +0.537 (t +0.8) | 24:+2.54/+0.48
+  long K20 turnover>=10cr                    days  225 trades   4496 gross +3.052 net +2.602 (t +1.6) net-vs-universe +0.543 (t +0.7) win 52% unfilled 0% | rolled: turnover 83% net +2.681 (t +1.7) vs-universe +0.621 (t +0.8) | 24:+2.60/+0.54
+  long K20 turnover>=50cr                    days  225 trades   4497 gross +2.892 net +2.442 (t +1.7) net-vs-universe +0.692 (t +1.0) win 52% unfilled 0% | rolled: turnover 77% net +2.546 (t +1.7) vs-universe +0.796 (t +1.1) | 24:+2.44/+0.69
+  long K50 turnover>=2cr                     days  225 trades  11239 gross +3.050 net +2.600 (t +1.7) net-vs-universe +0.532 (t +1.0) win 51% unfilled 0% | rolled: turnover 80% net +2.689 (t +1.8) vs-universe +0.621 (t +1.1) | 24:+2.60/+0.53
+  long K50 turnover>=10cr                    days  225 trades  11241 gross +3.007 net +2.557 (t +1.7) net-vs-universe +0.498 (t +0.8) win 52% unfilled 0% | rolled: turnover 76% net +2.667 (t +1.8) vs-universe +0.607 (t +1.0) | 24:+2.56/+0.50
+  long K50 turnover>=50cr                    days  225 trades  11240 gross +2.346 net +1.896 (t +1.4) net-vs-universe +0.145 (t +0.3) win 50% unfilled 0% | rolled: turnover 65% net +2.052 (t +1.6) vs-universe +0.302 (t +0.6) | 24:+1.90/+0.15
 
-MODEL T20 all grid0: rank correlation 0.0435 (t 2.2); top features [month 11% price 10% vol60 8% mktvol 8% mom12_1 7% lo250 6% illiq 4% hi250 4%]
-  long K10 turnover>=2cr                     days  225 trades   2248 gross +3.432 net +2.982 (t +1.6) net-vs-universe +0.915 (t +0.9) win 51% unfilled 0% | rolled: turnover 83% net +3.057 (t +1.6) vs-universe +0.990 (t +0.9) | 24:+2.98/+0.91
-  long K10 turnover>=10cr                    days  225 trades   2250 gross +2.841 net +2.391 (t +1.3) net-vs-universe +0.333 (t +0.3) win 53% unfilled 0% | rolled: turnover 81% net +2.476 (t +1.3) vs-universe +0.418 (t +0.4) | 24:+2.39/+0.33
-  long K10 turnover>=50cr                    days  225 trades   2249 gross +3.044 net +2.594 (t +1.8) net-vs-universe +0.844 (t +1.0) win 53% unfilled 0% | rolled: turnover 78% net +2.694 (t +1.9) vs-universe +0.944 (t +1.2) | 24:+2.59/+0.84
-  long K20 turnover>=2cr                     days  225 trades   4497 gross +3.278 net +2.828 (t +1.7) net-vs-universe +0.760 (t +0.9) win 52% unfilled 0% | rolled: turnover 81% net +2.913 (t +1.7) vs-universe +0.845 (t +1.0) | 24:+2.83/+0.76
-  long K20 turnover>=10cr                    days  225 trades   4497 gross +2.981 net +2.531 (t +1.6) net-vs-universe +0.473 (t +0.6) win 53% unfilled 0% | rolled: turnover 78% net +2.631 (t +1.6) vs-universe +0.573 (t +0.7) | 24:+2.53/+0.47
-  long K20 turnover>=50cr                    days  225 trades   4496 gross +2.919 net +2.469 (t +1.8) net-vs-universe +0.719 (t +1.1) win 52% unfilled 0% | rolled: turnover 71% net +2.598 (t +1.9) vs-universe +0.849 (t +1.3) | 24:+2.47/+0.72
-  long K50 turnover>=2cr                     days  225 trades  11241 gross +3.057 net +2.607 (t +1.8) net-vs-universe +0.540 (t +1.0) win 51% unfilled 0% | rolled: turnover 74% net +2.723 (t +1.8) vs-universe +0.656 (t +1.2) | 24:+2.61/+0.54
-  long K50 turnover>=10cr                    days  225 trades  11244 gross +2.970 net +2.520 (t +1.8) net-vs-universe +0.462 (t +0.8) win 52% unfilled 0% | rolled: turnover 68% net +2.663 (t +1.9) vs-universe +0.605 (t +1.1) | 24:+2.52/+0.46
-  long K50 turnover>=50cr                    days  225 trades  11235 gross +2.695 net +2.245 (t +1.6) net-vs-universe +0.495 (t +0.9) win 52% unfilled 0% | rolled: turnover 58% net +2.435 (t +1.8) vs-universe +0.685 (t +1.2) | 24:+2.24/+0.49
+MODEL T20 all grid0: rank correlation 0.0436 (t 2.3); top features [month 12% price 10% mktvol 8% vol60 7% mom12_1 7% lo250 6% hi250 4% illiq 4%]
+  long K10 turnover>=2cr                     days  225 trades   2246 gross +3.435 net +2.985 (t +1.6) net-vs-universe +0.918 (t +0.8) win 51% unfilled 0% | rolled: turnover 84% net +3.056 (t +1.6) vs-universe +0.988 (t +0.9) | 24:+2.99/+0.92
+  long K10 turnover>=10cr                    days  225 trades   2248 gross +2.942 net +2.492 (t +1.4) net-vs-universe +0.433 (t +0.4) win 53% unfilled 0% | rolled: turnover 82% net +2.575 (t +1.4) vs-universe +0.516 (t +0.5) | 24:+2.49/+0.43
+  long K10 turnover>=50cr                    days  225 trades   2248 gross +2.516 net +2.066 (t +1.4) net-vs-universe +0.315 (t +0.4) win 52% unfilled 0% | rolled: turnover 77% net +2.167 (t +1.4) vs-universe +0.417 (t +0.5) | 24:+2.07/+0.32
+  long K20 turnover>=2cr                     days  225 trades   4492 gross +3.242 net +2.792 (t +1.7) net-vs-universe +0.724 (t +1.0) win 52% unfilled 0% | rolled: turnover 80% net +2.880 (t +1.8) vs-universe +0.813 (t +1.1) | 24:+2.79/+0.72
+  long K20 turnover>=10cr                    days  225 trades   4495 gross +3.058 net +2.608 (t +1.6) net-vs-universe +0.549 (t +0.7) win 53% unfilled 0% | rolled: turnover 77% net +2.710 (t +1.7) vs-universe +0.651 (t +0.8) | 24:+2.61/+0.55
+  long K20 turnover>=50cr                    days  225 trades   4496 gross +2.655 net +2.205 (t +1.6) net-vs-universe +0.455 (t +0.7) win 52% unfilled 0% | rolled: turnover 71% net +2.336 (t +1.7) vs-universe +0.585 (t +0.9) | 24:+2.20/+0.45
+  long K50 turnover>=2cr                     days  225 trades  11237 gross +3.136 net +2.686 (t +1.8) net-vs-universe +0.619 (t +1.0) win 52% unfilled 0% | rolled: turnover 74% net +2.803 (t +1.8) vs-universe +0.735 (t +1.2) | 24:+2.69/+0.62
+  long K50 turnover>=10cr                    days  225 trades  11243 gross +2.937 net +2.487 (t +1.7) net-vs-universe +0.428 (t +0.7) win 52% unfilled 0% | rolled: turnover 68% net +2.629 (t +1.8) vs-universe +0.570 (t +0.9) | 24:+2.49/+0.43
+  long K50 turnover>=50cr                    days  225 trades  11238 gross +2.495 net +2.045 (t +1.5) net-vs-universe +0.294 (t +0.6) win 51% unfilled 0% | rolled: turnover 58% net +2.232 (t +1.7) vs-universe +0.482 (t +0.9) | 24:+2.04/+0.29
 
-MODEL T20 all grid1: rank correlation 0.0476 (t 2.6); top features [month 11% mktvol 8% price 8% mom12_1 5% vol60 5% lo250 5% illiq 5% mkt20 5%]
-  long K10 turnover>=2cr                     days  225 trades   2247 gross +2.521 net +2.071 (t +1.1) net-vs-universe +0.004 (t +0.0) win 50% unfilled 0% | rolled: turnover 88% net +2.126 (t +1.2) vs-universe +0.059 (t +0.1) | 24:+2.07/+0.00
-  long K10 turnover>=10cr                    days  225 trades   2247 gross +2.948 net +2.498 (t +1.4) net-vs-universe +0.440 (t +0.5) win 53% unfilled 0% | rolled: turnover 84% net +2.568 (t +1.4) vs-universe +0.510 (t +0.6) | 24:+2.50/+0.44
-  long K10 turnover>=50cr                    days  225 trades   2248 gross +3.050 net +2.600 (t +1.5) net-vs-universe +0.850 (t +0.9) win 51% unfilled 0% | rolled: turnover 82% net +2.682 (t +1.5) vs-universe +0.932 (t +1.0) | 24:+2.60/+0.85
-  long K20 turnover>=2cr                     days  225 trades   4496 gross +3.091 net +2.641 (t +1.6) net-vs-universe +0.574 (t +0.8) win 51% unfilled 0% | rolled: turnover 85% net +2.710 (t +1.7) vs-universe +0.643 (t +0.9) | 24:+2.64/+0.57
-  long K20 turnover>=10cr                    days  225 trades   4495 gross +3.029 net +2.579 (t +1.6) net-vs-universe +0.521 (t +0.7) win 53% unfilled 0% | rolled: turnover 81% net +2.665 (t +1.6) vs-universe +0.607 (t +0.8) | 24:+2.58/+0.52
-  long K20 turnover>=50cr                    days  225 trades   4496 gross +2.670 net +2.220 (t +1.4) net-vs-universe +0.470 (t +0.6) win 51% unfilled 0% | rolled: turnover 78% net +2.321 (t +1.5) vs-universe +0.571 (t +0.7) | 24:+2.22/+0.47
-  long K50 turnover>=2cr                     days  225 trades  11238 gross +2.983 net +2.533 (t +1.7) net-vs-universe +0.466 (t +0.9) win 51% unfilled 0% | rolled: turnover 79% net +2.629 (t +1.7) vs-universe +0.562 (t +1.0) | 24:+2.53/+0.47
-  long K50 turnover>=10cr                    days  225 trades  11243 gross +2.860 net +2.410 (t +1.6) net-vs-universe +0.352 (t +0.6) win 52% unfilled 0% | rolled: turnover 74% net +2.526 (t +1.7) vs-universe +0.468 (t +0.8) | 24:+2.41/+0.35
-  long K50 turnover>=50cr                    days  225 trades  11242 gross +2.393 net +1.943 (t +1.4) net-vs-universe +0.193 (t +0.4) win 51% unfilled 0% | rolled: turnover 65% net +2.101 (t +1.6) vs-universe +0.351 (t +0.7) | 24:+1.94/+0.19
+MODEL T20 all grid1: rank correlation 0.0486 (t 2.7); top features [month 11% price 8% mktvol 8% lo250 5% vol60 5% mom12_1 5% illiq 5% mkt20 5%]
+  long K10 turnover>=2cr                     days  225 trades   2248 gross +2.221 net +1.771 (t +1.0) net-vs-universe -0.297 (t -0.4) win 49% unfilled 0% | rolled: turnover 89% net +1.821 (t +1.0) vs-universe -0.247 (t -0.3) | 24:+1.77/-0.30
+  long K10 turnover>=10cr                    days  225 trades   2249 gross +2.424 net +1.974 (t +1.1) net-vs-universe -0.085 (t -0.1) win 51% unfilled 0% | rolled: turnover 85% net +2.042 (t +1.2) vs-universe -0.018 (t -0.0) | 24:+1.97/-0.08
+  long K10 turnover>=50cr                    days  225 trades   2247 gross +2.975 net +2.525 (t +1.5) net-vs-universe +0.775 (t +0.9) win 51% unfilled 0% | rolled: turnover 83% net +2.603 (t +1.6) vs-universe +0.853 (t +1.0) | 24:+2.52/+0.77
+  long K20 turnover>=2cr                     days  225 trades   4496 gross +2.640 net +2.190 (t +1.4) net-vs-universe +0.122 (t +0.2) win 49% unfilled 0% | rolled: turnover 86% net +2.253 (t +1.4) vs-universe +0.186 (t +0.3) | 24:+2.19/+0.12
+  long K20 turnover>=10cr                    days  225 trades   4496 gross +2.762 net +2.312 (t +1.5) net-vs-universe +0.252 (t +0.4) win 52% unfilled 0% | rolled: turnover 82% net +2.392 (t +1.5) vs-universe +0.333 (t +0.5) | 24:+2.31/+0.25
+  long K20 turnover>=50cr                    days  225 trades   4496 gross +2.903 net +2.453 (t +1.6) net-vs-universe +0.703 (t +1.0) win 51% unfilled 0% | rolled: turnover 77% net +2.555 (t +1.7) vs-universe +0.804 (t +1.1) | 24:+2.45/+0.70
+  long K50 turnover>=2cr                     days  225 trades  11241 gross +3.107 net +2.657 (t +1.8) net-vs-universe +0.589 (t +1.1) win 51% unfilled 0% | rolled: turnover 80% net +2.748 (t +1.9) vs-universe +0.680 (t +1.3) | 24:+2.66/+0.59
+  long K50 turnover>=10cr                    days  225 trades  11239 gross +3.038 net +2.588 (t +1.7) net-vs-universe +0.529 (t +0.9) win 52% unfilled 0% | rolled: turnover 75% net +2.702 (t +1.8) vs-universe +0.642 (t +1.1) | 24:+2.59/+0.53
+  long K50 turnover>=50cr                    days  225 trades  11238 gross +2.500 net +2.050 (t +1.6) net-vs-universe +0.300 (t +0.7) win 51% unfilled 0% | rolled: turnover 65% net +2.207 (t +1.7) vs-universe +0.457 (t +1.0) | 24:+2.05/+0.30
 model variants tried: 108
-time 6m25s
+time 6m26s

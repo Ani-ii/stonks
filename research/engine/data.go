@@ -32,6 +32,9 @@ type Panel struct {
 	Log        []string
 }
 
+// KeepCrashes counts every unexplained overnight fall as a real loss (worst case: demergers are then losses too).
+var KeepCrashes = os.Getenv("KEEP_CRASHES") != ""
+
 // LastDay seals everything later: in validation mode the test years are never read.
 var LastDay string
 
@@ -333,7 +336,21 @@ func (p *Panel) bundles(dir string) {
 
 	// Apply splits and bonuses, but only when the opening price confirms them.
 	applied, unconfirmed := 0, 0
-	for _, c := range cas {
+	keys := make([]string, 0, len(cas))
+	for k := range cas {
+		keys = append(keys, k)
+	}
+	// In date order: a later split must not have rescaled the opening price that confirms an earlier one.
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := cas[keys[i]], cas[keys[j]]
+		if a.ex != b.ex {
+			return a.ex < b.ex
+		}
+		return keys[i] < keys[j]
+	})
+	lastAt := map[int]int{}
+	for _, k := range keys {
+		c := cas[k]
 		t, ok := dayIx[c.ex]
 		if !ok { // ex-date without trading: the next session
 			t = sort.SearchStrings(p.Days, c.ex)
@@ -353,6 +370,10 @@ func (p *Panel) bundles(dir string) {
 			unconfirmed++
 			continue
 		}
+		if at, done := lastAt[c.sym]; done && at == t { // the same action, worded twice
+			continue
+		}
+		lastAt[c.sym] = t
 		p.scale(c.sym, t, c.f)
 		applied++
 	}
@@ -367,6 +388,10 @@ func (p *Panel) bundles(dir string) {
 			}
 			if q >= 0 {
 				r := float64(p.O[s][t]) / float64(p.C[s][q])
+				if KeepCrashes && r < 0.785 {
+					q = t
+					continue
+				}
 				if (r < 0.785 || r > 1.25) && t-q <= 10 {
 					p.scale(s, t, r)
 					neutral++

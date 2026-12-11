@@ -37,6 +37,8 @@ func main() {
 		valid(p, s)
 	case "test":
 		test(p, s)
+	case "robust":
+		robust(p, s)
 	}
 	fmt.Println("time", time.Since(t0).Round(time.Second))
 }
