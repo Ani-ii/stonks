@@ -78,7 +78,7 @@ func FormatOpenTrades(open []store.OpenTrade, cfg evaluator.Config) string {
 		case t.Live:
 			state = "⚡ live, exits by today's close"
 		case t.Upstox:
-			state = "result after its entry day's close (~15:35)"
+			state = "result after its entry day's close (~15:45)"
 		case t.Status == "":
 		case t.Status == evaluator.StatusNoPrices:
 			state = "waiting for price files"

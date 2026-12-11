@@ -3,6 +3,9 @@ package dataset
 import (
 	"context"
 	"log"
+	"math"
+	"reflect"
+	"strings"
 	"time"
 
 	"stonks/evaluator"
@@ -17,6 +20,7 @@ type LabelStore interface {
 	PendingLabels(ctx context.Context, limit int) ([]store.MLPending, error)
 	SaveLabel(ctx context.Context, signalID int64, l store.MLLabel, now time.Time) error
 	ISINFor(ctx context.Context, isin, symbol, scrip string) (string, error)
+	OfficialClose(ctx context.Context, src, isin, day string) (float64, error)
 }
 
 type Market interface {
@@ -160,6 +164,20 @@ func (l *Labeller) label(ctx context.Context, p store.MLPending, idxCache map[st
 	if day != start.Format(dateFmt) {
 		from0 = time.Time{} // a later session: enter at its open
 	}
+	if len(stock) > 0 && auctionMissing(stock) {
+		src, keyISIN, _ := strings.Cut(q.Key, "|")
+		off, err := l.S.OfficialClose(ctx, strings.TrimSuffix(src, "_EQ"), keyISIN, day)
+		if err != nil {
+			l.Log.Printf("dataset #%d: official close: %v (will retry)", p.SignalID, err)
+			return lab, false, true
+		}
+		if off <= 0 && !old {
+			return lab, false, true // the price file may still come
+		}
+		if !setAuction(stock, off) {
+			l.Log.Printf("dataset #%d: %s %s has no auction price and no usable official close (%.2f): last trade used", p.SignalID, q.Key, day, off)
+		}
+	}
 	var entry *upstox.Candle
 	for i := range stock {
 		if !stock[i].T.Before(from0) {
@@ -184,6 +202,79 @@ func (l *Labeller) label(ctx context.Context, p store.MLPending, idxCache map[st
 	lab.ClosePct = round((end.Close/entry.Open - 1) * 100)
 	lab.NiftyPct = niftyMove(onDay(idx, day), entry.T)
 	return lab, true, true
+}
+
+// auctionMin: since 7 Dec 2026 the close of F&O stocks is set in an auction from 15:30 to 15:40 (D-114). Upstox
+// gives only those stocks candles from 15:30 on.
+const auctionMin = 15*60 + 30
+
+func inAuction(c upstox.Candle) bool {
+	t := c.T.In(IST)
+	return t.Hour()*60+t.Minute() >= auctionMin
+}
+
+// auctionMissing reports that the stock has auction candles but none with a trade (all stocks checked on 8 Dec 2026).
+func auctionMissing(day []upstox.Candle) bool {
+	found := false
+	for _, c := range day {
+		if inAuction(c) {
+			found = true
+			if c.Volume > 0 {
+				return false
+			}
+		}
+	}
+	return found
+}
+
+// maxAuctionGapPct: an official close further than this from the last candle is on another price scale
+// (Upstox rescales history after a bonus or split, the price file does not), so it is not used.
+const maxAuctionGapPct = 5
+
+// setAuction writes the official close into the day's last candle, where the auction price belongs.
+func setAuction(day []upstox.Candle, official float64) bool {
+	c := &day[len(day)-1]
+	if official <= 0 || c.Close <= 0 || math.Abs(official/c.Close-1)*100 > maxAuctionGapPct {
+		return false
+	}
+	c.Open, c.High, c.Low, c.Close = official, official, official, official
+	return true
+}
+
+// Relabel computes the labels of one past session again and saves those that changed. A row that cannot be
+// labelled now, or whose prices were rescaled since, keeps its label. Returns how many changed and how many were left.
+func (l *Labeller) Relabel(ctx context.Context, rows []store.MLLabelled) (changed, skipped int, err error) {
+	idx := map[string][]upstox.Candle{}
+	for _, r := range rows {
+		lab, ok, called := l.label(ctx, r.Row, idx)
+		if ctx.Err() != nil {
+			return changed, skipped, ctx.Err()
+		}
+		if called {
+			time.Sleep(l.Pause)
+		}
+		if !ok || lab.Status != store.LabelOK || lab.SessionDay != r.Label.SessionDay || (lab.NiftyPct == nil && r.Label.NiftyPct != nil) {
+			skipped++
+			l.Log.Printf("relabel #%d: left as it was (now %q on %q)", r.Row.SignalID, lab.Status, lab.SessionDay)
+			continue
+		}
+		if math.Abs(lab.Entry/r.Label.Entry-1)*100 > 0.5 { // a bonus or split since: same returns, other price scale
+			skipped++
+			l.Log.Printf("relabel #%d: left as it was (entry %.2f, now %.2f: prices rescaled)", r.Row.SignalID, r.Label.Entry, lab.Entry)
+			continue
+		}
+		if reflect.DeepEqual(lab, r.Label) {
+			continue
+		}
+		if err := l.S.SaveLabel(ctx, r.Row.SignalID, lab, l.Now()); err != nil {
+			return changed, skipped, err
+		}
+		changed++
+		o := r.Label
+		l.Log.Printf("relabel #%d: entry %.2f -> %.2f, long %s %.4f -> %s %.4f, short %s %.4f -> %s %.4f, close %.4f -> %.4f", r.Row.SignalID,
+			o.Entry, lab.Entry, o.LongExit, o.LongPct, lab.LongExit, lab.LongPct, o.ShortExit, o.ShortPct, lab.ShortExit, lab.ShortPct, o.ClosePct, lab.ClosePct)
+	}
+	return changed, skipped, nil
 }
 
 // niftyMove is the index move from the open of the candle at or after t to the session's last close.

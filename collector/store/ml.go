@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 )
 
@@ -256,6 +257,45 @@ func (s *SQLite) MLCounts(ctx context.Context) (map[string]int, error) {
 		out[st] = n
 	}
 	return out, rows.Err()
+}
+
+// LabelledOn lists the rows with an ok label for this session (YYYY-MM-DD), for a relabel after a fix (D-114).
+func (s *SQLite) LabelledOn(ctx context.Context, day string) ([]MLLabelled, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.signal_id, sg.created_ms, COALESCE(a.isin,''), COALESCE(a.symbol,''), COALESCE(a.scrip_code,''),
+ m.instrument_key, m.session_day, m.entry_price, m.entry_ms, m.long_exit, m.long_pct, m.short_exit, m.short_pct, m.close_pct, m.nifty_pct
+ FROM ml_rows m JOIN signals sg ON sg.id = m.signal_id JOIN announcements a ON a.id = sg.announcement_id
+ WHERE m.label_status = 'ok' AND m.session_day = ? ORDER BY m.signal_id`, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MLLabelled
+	for rows.Next() {
+		r := MLLabelled{Label: MLLabel{Status: LabelOK}}
+		p, l := &r.Row, &r.Label
+		if err := rows.Scan(&p.SignalID, &p.CreatedMs, &p.ISIN, &p.Symbol, &p.Scrip, &l.InstrumentKey, &l.SessionDay, &l.Entry, &l.EntryMs,
+			&l.LongExit, &l.LongPct, &l.ShortExit, &l.ShortPct, &l.ClosePct, &l.NiftyPct); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// MLLabelled is a labelled row with what is needed to label it again.
+type MLLabelled struct {
+	Row   MLPending
+	Label MLLabel
+}
+
+// OfficialClose is the close in the exchange's daily price file (src NSE or BSE); 0 = no such row stored.
+func (s *SQLite) OfficialClose(ctx context.Context, src, isin, day string) (float64, error) {
+	var c float64
+	err := s.db.QueryRowContext(ctx, `SELECT close FROM prices WHERE src = ? AND isin = ? AND date = ? ORDER BY volume DESC LIMIT 1`, src, isin, day).Scan(&c)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return c, err
 }
 
 // RetryLabels puts rows with this final status back to pending (e.g. no_upstox after the instrument list

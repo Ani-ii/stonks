@@ -111,6 +111,7 @@ func TestStart(t *testing.T) {
 type fakeStore struct {
 	pending []store.MLPending
 	labels  map[int64]store.MLLabel
+	closes  map[string]float64 // official close by "src|isin|day"
 }
 
 func (f *fakeStore) PendingLabels(context.Context, int) ([]store.MLPending, error) {
@@ -127,6 +128,10 @@ func (f *fakeStore) SaveLabel(_ context.Context, id int64, l store.MLLabel, _ ti
 	return nil
 }
 func (f *fakeStore) ISINFor(_ context.Context, isin, _, _ string) (string, error) { return isin, nil }
+
+func (f *fakeStore) OfficialClose(_ context.Context, src, isin, day string) (float64, error) {
+	return f.closes[src+"|"+isin+"|"+day], nil
+}
 
 type fakeMarket struct{ byKey map[string][]upstox.Candle }
 

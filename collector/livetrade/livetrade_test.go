@@ -179,7 +179,12 @@ func TestTraderOpenAndSettle(t *testing.T) {
 	if len(st.settled) != 0 {
 		t.Fatal("settled before the close")
 	}
-	now = at(15, 40)
+	now = at(15, 44) // the closing auction of F&O stocks may not be in the candles yet (D-114)
+	tr.SettleDue(context.Background())
+	if len(st.settled) != 0 {
+		t.Fatal("settled before the closing auction was over")
+	}
+	now = at(15, 45)
 	tr.SettleDue(context.Background())
 	if st.settled[1] != "close" || !strings.Contains(ch.buf.String(), "✅ WIN · ⚡ BUY Test Ltd (BSE)") {
 		t.Errorf("settled=%v\n%s", st.settled, ch.buf.String())
@@ -294,7 +299,12 @@ func TestNextOpenTrade(t *testing.T) {
 	if len(st.settled) != 0 {
 		t.Fatal("settled before the close")
 	}
-	now = wed.Add(15*time.Hour + 40*time.Minute)
+	now = wed.Add(15*time.Hour + 44*time.Minute)
+	tr.SettleDue(ctx)
+	if len(st.settled) != 0 {
+		t.Fatal("settled before the closing auction was over")
+	}
+	now = wed.Add(15*time.Hour + 45*time.Minute)
 	tr.SettleDue(ctx)
 	r := st.results[1]
 	if st.settled[1] != "target" || r.Entry != 200 || r.EntryMs != wed.Add(9*time.Hour+15*time.Minute).UnixMilli() || math.Abs(r.Exit-205) > 1e-9 {

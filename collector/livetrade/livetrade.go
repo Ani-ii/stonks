@@ -24,6 +24,10 @@ var IST = upstox.IST
 // Latest entry time: later alerts leave too little of the session to judge (D-101).
 const lastEntryMin = 15*60 + 15
 
+// settleMin is when a session's trades are settled, in minutes after midnight IST. Since 7 Dec 2026 the close
+// of F&O stocks comes from an auction that runs to 15:40; before 15:45 its price may not be in the candles (D-114).
+const settleMin = 15*60 + 45
+
 type Store interface {
 	ISINFor(ctx context.Context, isin, symbol, scrip string) (string, error)
 	OpenLiveTrade(ctx context.Context, t store.LiveTrade) error
@@ -186,7 +190,7 @@ func (t *Trader) SettleDue(ctx context.Context) {
 func (t *Trader) settleLive(ctx context.Context, lt store.LiveTrade, now time.Time) (store.Settlement, time.Time, bool) {
 	entryAt := time.UnixMilli(lt.EntryMs).In(IST)
 	day := entryAt.Format(dateFmt)
-	closeAt := time.Date(entryAt.Year(), entryAt.Month(), entryAt.Day(), 15, 35, 0, 0, IST)
+	closeAt := time.Date(entryAt.Year(), entryAt.Month(), entryAt.Day(), 0, settleMin, 0, 0, IST)
 	if now.Before(closeAt) {
 		return store.Settlement{}, time.Time{}, false
 	}
@@ -209,7 +213,7 @@ func (t *Trader) settleLive(ctx context.Context, lt store.LiveTrade, now time.Ti
 }
 
 // settleNextOpen judges a next-open trade (D-104) after the close of its entry session: the first session
-// from entry_day. Normally that is today, read from today's candles at ~15:35. A weekday without Nifty
+// from entry_day. Normally that is today, read from today's candles from 15:45. A weekday without Nifty
 // candles was a holiday: entry_day moves on. If the runner missed the session (it was down), the past
 // days are read once Upstox has published them (up to three days), else the trade ends as no_data.
 func (t *Trader) settleNextOpen(ctx context.Context, lt store.LiveTrade, now time.Time) (store.Settlement, time.Time, bool) {
@@ -262,7 +266,7 @@ func (t *Trader) settleNextOpen(ctx context.Context, lt store.LiveTrade, now tim
 		}
 		return store.Settlement{}, time.Time{}, false
 	}
-	if n.Before(today.Add(15*time.Hour + 35*time.Minute)) {
+	if n.Before(today.Add(settleMin * time.Minute)) {
 		return store.Settlement{}, time.Time{}, false
 	}
 	day := today.Format(dateFmt)
@@ -328,7 +332,8 @@ type Result struct {
 // Settle walks the 5-minute candles that start at or after the entry. The candle holding the entry is
 // skipped: its high and low may come from before the entry. A candle that reaches both the target and the
 // stop counts as the stop (conservative, as in the daily evaluator). Otherwise the trade exits at the
-// session's last traded price. Note: NSE's official close is a 30-minute average; this uses the last trade.
+// session's last traded price. Note: the official close is a 30-minute average; this uses the last trade. For
+// F&O stocks the last trade is the closing auction, which is their official close.
 func Settle(candles []upstox.Candle, entryAt time.Time, entry float64, direction string, cfg evaluator.Config) Result {
 	sign := 1.0
 	if direction == "down" {

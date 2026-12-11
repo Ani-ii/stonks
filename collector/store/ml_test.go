@@ -54,6 +54,22 @@ func TestMLRows(t *testing.T) {
 		t.Fatalf("still pending: %+v", p)
 	}
 
+	done, err := s.LabelledOn(ctx, "2026-12-08")
+	if err != nil || len(done) != 1 || done[0].Row.SignalID != a || done[0].Row.CreatedMs != 1000 || done[0].Label.ClosePct != 1.2 ||
+		done[0].Label.NiftyPct == nil || *done[0].Label.NiftyPct != 0.4 || done[0].Label.EntryMs != 7 {
+		t.Fatalf("labelled on 8 Dec: %+v %v", done, err)
+	}
+	if _, err := db.Exec(`INSERT INTO prices (src, code, date, isin, open, high, low, close, volume) VALUES
+ ('NSE','ACME','2026-12-08','X',1,1,1,101.5,10), ('BSE','5','2026-12-08','X',1,1,1,101.7,10)`); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := s.OfficialClose(ctx, "NSE", "X", "2026-12-08"); err != nil || c != 101.5 {
+		t.Errorf("official close %v %v", c, err)
+	}
+	if c, err := s.OfficialClose(ctx, "NSE", "X", "2026-12-09"); err != nil || c != 0 {
+		t.Errorf("no price file: %v %v", c, err)
+	}
+
 	rows, err := s.MLExport(ctx)
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("export %+v %v", rows, err)
