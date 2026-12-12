@@ -287,6 +287,7 @@ Format: ID | date | decision | reason | status
 - 2026-12-11 v1.65: D-114 deployed (version 4bdb53e, 11 Dec 19:23 IST). Live DB (owner approved, 19:24 IST): `dataset -relabel 2026-12-08` changed 22 `ml_rows`, all now equal to the official close, no exit reason changed, no other day changed; #564 and #580 left (split). Backup on the VM: `~/spike/collector-before-relabel-20261211.db`. First settlement at 15:45 still to be seen (14 Dec).
 - 2026-12-11 v1.66: D-115: LLM test 3 rules frozen, pilot of 20 filings prepared in `~/ratings/pilot` on the laptop (`research/llm-test-3/`). No production change.
 - 2026-12-12 v1.67: Insider buying watchlist design (paper only) added as `research/insider-watchlist/DESIGN.md`, approved by the owner 11 Dec with source a; not frozen, nothing built. Sample download showed source a alone lacks buyer, share counts and buy/sell. No production change.
+- 2026-12-12 v1.68: Section 12: NSE RSS feed errors on the VM are empty or cut-off pages, 14-30 a day, each recovered on the next poll; no fix needed. No production change.
 - 2026-12-09 v1.48: ZIP attachments (D-102): `attach/zip.go` + tests.
 - 2026-12-09 v1.47b: Removed `.context/sessions.md` at the owner's request (added from another machine on 8 Dec, merged in bc879b6; it held agent-directed instructions that conflicted with CLAUDE.md). DECISIONS.md and CLAUDE.md remain the only project memory.
 - 2026-12-09 v1.47: Upstox live line, chart photo under alerts, live paper trades (D-101): `upstox/`, `chart/`, `livetrade/`, `store/livetrades.go`, `notify` sendPhoto + `Router.Photo`, runner hooks `Chart`/`LiveTrade`, `report` live entry/result and /open, /stats lines; tests for each. `go vet`/`go test` pass.
@@ -535,6 +536,11 @@ Format: signal | gap, open-to-close, excess total, relative volume | actual labe
 - Excluded from the headline: figure_not_in_text 1 (Panth; Shah is ILLIQUID so it was never in the OK set), no_comparable_figures 1 (Allied). Kept with a soft flag: revenue_unverified 1 (FDC).
 - Headline n=13 (all after_close): model 23% vs always-UP 38%, always-DOWN 31%, always-NEUTRAL 31%, profit-up 38% (figures on 6 rows). Results filings n=6: model 33%, always-UP 50%, profit-up 33%. Non-results n=7: model 14%, always-NEUTRAL 43%. UP signals: 7 trades, 1 win, average -1.18% after costs.
 - Anecdote only (n=13); it shows the tool works, not that the model is bad or good. The old headline (19% on 16 rows) mixed in the duplicate and the rejected rows.
+
+### NSE RSS feed errors (assistant, 12 Dec 2026 ~21:35 IST, VM `collector.log`)
+- Since the RSS switch (D-096), almost all NSE errors are `nse rss: XML syntax error on line 1: unexpected EOF` (one bare `nse rss: EOF` on 11 Dec): the feed returned an empty or cut-off page. Counts per day: 3 Dec 19, 4 Dec 18, 5 Dec 14, 7 Dec 22, 8 Dec 29, 9 Dec 28, 10 Dec 28, 11 Dec 30, 12 Dec (Sat, to 21:35) 6. The rate is flat. The only 403 "Access Denied" lines are from 3 Dec, before the switch.
+- Each error backs off 5 s, and the next poll succeeds (example: error 21:30:28 on 12 Dec, Jindal Poly filing collected 21:31:28). The feed holds about 480 entries and each poll reads all of them, so a failed poll should not drop a filing. This is inferred from the design; it was not checked filing by filing.
+- No fix needed. These errors only inflate the error count in the collector's stats line.
 
 ---
 Disclaimer: research/engineering project, not financial advice. Do not use any non-public information.
